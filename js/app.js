@@ -91,6 +91,43 @@ window.OrganizaPT.App = (() => {
     if (dashInput) dashInput.value = rate;
   }
 
+  async function fetchLiveEurRate(updateGlobal = true) {
+    let rate = null;
+    try {
+      const res = await fetch('https://economia.awesomeapi.com.br/json/last/EUR-BRL');
+      if (res.ok) {
+        const data = await res.json();
+        const bid = parseFloat(data?.EURBRL?.bid);
+        if (!isNaN(bid) && bid > 0) rate = bid;
+      }
+    } catch (_) {}
+
+    if (!rate) {
+      try {
+        const res2 = await fetch('https://api.frankfurter.app/latest?from=EUR&to=BRL');
+        if (res2.ok) {
+          const data2 = await res2.json();
+          const val = parseFloat(data2?.rates?.BRL);
+          if (!isNaN(val) && val > 0) rate = val;
+        }
+      } catch (_) {}
+    }
+
+    if (!rate) {
+      toast('Não foi possível buscar a cotação online agora. Digite manualmente.');
+      return null;
+    }
+
+    const rounded = Number(rate.toFixed(2));
+    if (updateGlobal) {
+      window.OrganizaPT.Store.setEurRate(rounded);
+      syncEurInputs();
+      refreshCurrentView();
+    }
+    toast(`Cotação atualizada online: €1 = R$ ${rounded.toFixed(2)}`);
+    return rounded;
+  }
+
   function setupModalBackdrop() {
     const root = document.getElementById('modal-root');
     if (!root) return;
@@ -327,6 +364,7 @@ window.OrganizaPT.App = (() => {
     navigate,
     refreshCurrentView,
     syncEurInputs,
+    fetchLiveEurRate,
     openModal,
     closeModal,
     openGlossary,

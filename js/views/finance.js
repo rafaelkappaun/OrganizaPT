@@ -86,10 +86,13 @@ window.OrganizaPT.Views.Finance = (() => {
             </p>
           </div>
           <div class="flex flex-wrap gap-2 shrink-0">
-            <button type="button" onclick="OrganizaPT.Views.Finance.exportCSV('${exportYear}')" class="px-4 py-2.5 rounded-xl bg-white text-emerald-900 hover:bg-emerald-50 font-bold text-xs sm:text-sm shadow-xs transition-colors flex items-center gap-1.5">
-              <span>📥</span> Exportar Relatório Anual (CSV)
+            <button type="button" onclick="OrganizaPT.Views.Finance.generateMonthly()" class="px-3.5 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs sm:text-sm shadow-xs transition-colors flex items-center gap-1.5">
+              <span>⚡</span> Gerar Mensalidades do Mês
             </button>
-            <button type="button" onclick="OrganizaPT.Views.Finance.openPaymentModal()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 border border-emerald-400/40 text-white font-semibold text-xs sm:text-sm transition-colors">
+            <button type="button" onclick="OrganizaPT.Views.Finance.exportCSV('${exportYear}')" class="px-3.5 py-2.5 rounded-xl bg-white text-emerald-900 hover:bg-emerald-50 font-bold text-xs sm:text-sm shadow-xs transition-colors flex items-center gap-1.5">
+              <span>📥</span> Exportar CSV
+            </button>
+            <button type="button" onclick="OrganizaPT.Views.Finance.openPaymentModal()" class="px-3.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 border border-emerald-400/40 text-white font-semibold text-xs sm:text-sm transition-colors">
               + Novo Lançamento
             </button>
           </div>
@@ -325,7 +328,10 @@ window.OrganizaPT.Views.Finance = (() => {
             <input id="pay-eur" name="amountEur" type="number" step="0.01" min="0" required value="${pay ? pay.amountEur : ''}" placeholder="50.00" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-bold focus:outline-none focus:ring-2 focus:ring-teal-500" />
           </div>
           <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">Cotação (€ → R$) *</label>
+            <div class="flex items-center justify-between mb-1">
+              <label class="block text-xs font-semibold text-slate-700">Cotação (€ → R$) *</label>
+              <button type="button" id="pay-fetch-rate-btn" class="text-[11px] font-bold text-teal-700 hover:underline">🔄 Hoje</button>
+            </div>
             <input id="pay-rate" name="eurRate" type="number" step="0.01" min="0.1" required value="${defaultRate}" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-bold focus:outline-none focus:ring-2 focus:ring-teal-500" />
           </div>
           <div>
@@ -360,6 +366,17 @@ window.OrganizaPT.Views.Finance = (() => {
 
     eurInput.addEventListener('input', updatePreview);
     rateInput.addEventListener('input', updatePreview);
+
+    document.getElementById('pay-fetch-rate-btn')?.addEventListener('click', async (e) => {
+      const btn = e.currentTarget;
+      btn.textContent = '⏳...';
+      const liveRate = await window.OrganizaPT.App.fetchLiveEurRate(false);
+      if (liveRate) {
+        rateInput.value = liveRate.toFixed(2);
+        updatePreview();
+      }
+      btn.textContent = '🔄 Hoje';
+    });
 
     // Auto-fill EUR price when picking a service from datalist
     srvInput.addEventListener('change', () => {
@@ -417,11 +434,24 @@ window.OrganizaPT.Views.Finance = (() => {
     window.OrganizaPT.App.toast(`Relatório Anual ${year} (CSV) exportado!`);
   }
 
+  function generateMonthly() {
+    const targetYear = filterYear === 'all' ? String(now.getFullYear()) : filterYear;
+    const targetMonth = filterMonth === 'all' ? String(now.getMonth() + 1).padStart(2, '0') : filterMonth;
+    const res = window.OrganizaPT.Store.generateMonthlyPayments(targetYear, targetMonth);
+    if (res.createdCount > 0) {
+      window.OrganizaPT.App.toast(`⚡ ${res.createdCount} mensalidade(s) gerada(s) como Previsto para ${targetMonth}/${targetYear}!`);
+      window.OrganizaPT.App.refreshCurrentView();
+    } else {
+      window.OrganizaPT.App.toast(`Todas as mensalidades de ${targetMonth}/${targetYear} já estavam lançadas!`);
+    }
+  }
+
   return {
     render,
     openPaymentModal,
     toggleStatus,
     confirmDelete,
-    exportCSV
+    exportCSV,
+    generateMonthly
   };
 })();

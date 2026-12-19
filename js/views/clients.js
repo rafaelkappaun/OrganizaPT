@@ -487,6 +487,34 @@ window.OrganizaPT.Views.Clients = (() => {
               + Adicionar Etapa
             </button>
           </form>
+
+          ${
+            client.checklistHistory?.length
+              ? `
+            <div class="mt-6 pt-5 border-t border-slate-200 space-y-2.5">
+              <div class="text-xs font-bold uppercase tracking-wide text-slate-500">🗓 Histórico de Fechamentos Mensais (${client.checklistHistory.length})</div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                ${client.checklistHistory
+                  .slice(0, 6)
+                  .map(
+                    (h) => `
+                  <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs flex items-center justify-between gap-2">
+                    <div>
+                      <div class="font-bold text-slate-800 capitalize">${T.escapeHtml(h.monthLabel)}</div>
+                      <div class="text-[11px] text-slate-500">Arquivado em ${Store.formatDateBR(h.archivedAt)}</div>
+                    </div>
+                    <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                      h.completedCount >= h.totalCount ? 'semaforo-verde' : 'semaforo-amarelo'
+                    }">${h.completedCount}/${h.totalCount} ✓</span>
+                  </div>
+                `
+                  )
+                  .join('')}
+              </div>
+            </div>
+          `
+              : ''
+          }
         </div>
       </div>
     `;
@@ -883,7 +911,8 @@ window.OrganizaPT.Views.Clients = (() => {
 
           <div>
             <label class="block text-xs font-semibold text-slate-700 mb-1">${T.term('NIF')} (9 dígitos) *</label>
-            <input name="nif" type="text" required pattern="[0-9]{9}" maxlength="9" value="${T.escapeHtml(client?.nif || '')}" placeholder="284910372" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 font-mono focus:outline-none focus:ring-2 focus:ring-teal-500" />
+            <input id="client-nif-input" name="nif" type="text" required pattern="[0-9]{9}" maxlength="9" value="${T.escapeHtml(client?.nif || '')}" placeholder="284910376" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 font-mono focus:outline-none focus:ring-2 focus:ring-teal-500" />
+            <div id="nif-validation-msg" class="text-[11px] mt-1 font-medium"></div>
           </div>
 
           <div>
@@ -1002,9 +1031,33 @@ window.OrganizaPT.Views.Clients = (() => {
 
     window.OrganizaPT.App.openModal(modalHtml);
 
+    const nifInput = document.getElementById('client-nif-input');
+    const nifMsg = document.getElementById('nif-validation-msg');
+    const checkNifUI = () => {
+      const val = (nifInput?.value || '').replace(/\D/g, '');
+      if (!val) {
+        if (nifMsg) nifMsg.innerHTML = '';
+        return;
+      }
+      const res = Store.validatePortugueseNIF(val);
+      if (nifMsg) {
+        nifMsg.className = `text-[11px] mt-1 font-semibold ${res.valid ? 'text-emerald-700' : 'text-rose-600'}`;
+        nifMsg.textContent = res.valid ? `✓ ${res.reason}` : `⚠ ${res.reason}`;
+      }
+    };
+    nifInput?.addEventListener('input', checkNifUI);
+    checkNifUI();
+
     document.getElementById('client-form').addEventListener('submit', (e) => {
       e.preventDefault();
       const fd = new FormData(e.target);
+      const nifCheck = Store.validatePortugueseNIF(fd.get('nif'));
+      if (!nifCheck.valid) {
+        if (!confirm(`⚠️ Atenção: ${nifCheck.reason}\n\nDeseja salvar mesmo assim? (Clique em Cancelar para corrigir o NIF)`)) {
+          nifInput?.focus();
+          return;
+        }
+      }
       const checkedExtras = Array.from(e.target.querySelectorAll('input[name="extraService"]:checked')).map((el) => {
         const srv = Store.getServiceById(el.value);
         return { serviceId: srv.id, name: srv.name, priceEur: srv.priceEur };

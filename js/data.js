@@ -610,7 +610,7 @@ window.OrganizaPT.Data = (() => {
     {
       id: 'cli_mariana',
       name: 'Mariana Silva Costa',
-      nif: '284910372',
+      nif: '284910376',
       phone: '+351 912 345 678',
       email: 'mariana.costa@exemplo.pt',
       type: 'particular',
@@ -644,7 +644,7 @@ window.OrganizaPT.Data = (() => {
     {
       id: 'cli_rafael',
       name: 'Rafael Oliveira Mendes',
-      nif: '291847563',
+      nif: '291847560',
       phone: '+351 934 567 890',
       email: 'rafael.mendes@exemplo.pt',
       type: 'independente_isento',
@@ -678,7 +678,7 @@ window.OrganizaPT.Data = (() => {
     {
       id: 'cli_camila',
       name: 'Camila Ferreira Santos',
-      nif: '276543219',
+      nif: '276543211',
       phone: '+351 965 432 109',
       email: 'camila.santos@exemplo.pt',
       type: 'independente_iva',

@@ -1,0 +1,17 @@
+{
+  "name": "OrganizaPT — Assistente Financeiro & Fiscal (Portugal)",
+  "short_name": "OrganizaPT",
+  "description": "Gestão de clientes em Portugal, prazos do Portal das Finanças, SSD, Recibos Verdes, contratos RGPD e controle financeiro BR.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#0f766e",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

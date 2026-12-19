@@ -282,9 +282,24 @@ window.OrganizaPT.Store = (() => {
     saveState();
   }
 
-  function resetClientChecklist(clientId) {
+  function resetClientChecklist(clientId, customLabel) {
     const client = getClientById(clientId);
     if (!client) return;
+    const completedSteps = client.checklist.filter((s) => s.completed);
+    // Archive previous cycle before resetting so we keep an audit trail
+    if (completedSteps.length > 0) {
+      client.checklistHistory = Array.isArray(client.checklistHistory) ? client.checklistHistory : [];
+      const now = new Date();
+      const defaultLabel = now.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+      client.checklistHistory.unshift({
+        id: uid('chk'),
+        monthLabel: customLabel || defaultLabel,
+        archivedAt: now.toISOString().slice(0, 10),
+        completedCount: completedSteps.length,
+        totalCount: client.checklist.length,
+        completedTitles: completedSteps.map((s) => s.title)
+      });
+    }
     client.checklist.forEach((s) => {
       s.completed = false;
       s.completedAt = null;
@@ -655,14 +670,81 @@ window.OrganizaPT.Store = (() => {
     return client;
   }
 
-  function saveRgpdPdf(clientId, { fileName, dataUrl }) {
+  function validatePortugueseNIF(rawNif) {
+    const nif = String(rawNif || '').replace(/\D/g, '');
+    if (nif.length !== 9) return { valid: false, reason: 'O NIF deve ter exatamente 9 dígitos.' };
+    const first = nif[0];
+    const firstTwo = nif.slice(0, 2);
+    const validFirst = ['1', '2', '3', '5', '6', '8'].includes(first);
+    const validSpecial = ['45', '70', '71', '72', '74', '75', '77', '79', '90', '91', '98', '99'].includes(firstTwo);
+    if (!validFirst && !validSpecial) {
+      return { valid: false, reason: 'Prefixo inicial inválido para NIF português.' };
+    }
+    let sum = 0;
+    for (let i = 0; i < 8; i++) sum += Number(nif[i]) * (9 - i);
+    const rem = sum % 11;
+    const expectedCheck = rem < 2 ? 0 : 11 - rem;
+    if (Number(nif[8]) !== expectedCheck) {
+      return { valid: false, reason: `Dígito de controle inválido (esperado final ${expectedCheck}).` };
+    }
+    return { valid: true, reason: 'NIF português válido (Módulo 11 ✓).' };
+  }
+
+  function generateMonthlyPayments(year, month) {
+    const y = String(year || new Date().getFullYear());
+    const m = String(month || new Date().getMonth() + 1).padStart(2, '0');
+    const ym = `${y}-${m}`;
+    const eurRate = getEurRate();
+    let createdCount = 0;
+
+    state.clients.forEach((client) => {
+      const fee = getClientMonthlyFee(client);
+      if (fee <= 0) return;
+
+      const planSrv = client.planId ? getServiceById(client.planId) : null;
+      const serviceName =
+        client.customMonthlyEur !== null
+          ? `${planSrv ? planSrv.name : 'Plano Mensal'} (Personalizado)`
+          : planSrv
+          ? planSrv.name
+          : 'Plano Mensal';
+
+      // Avoid duplicate monthly entry for the same client & month
+      const alreadyExists = state.payments.some(
+        (p) =>
+          p.clientId === client.id &&
+          String(p.date || '').startsWith(ym) &&
+          Number(p.amountEur) === Number(fee)
+      );
+      if (alreadyExists) return;
+
+      state.payments.unshift({
+        id: uid('pay'),
+        date: `${ym}-10`,
+        clientId: client.id,
+        serviceName,
+        amountEur: Number(fee.toFixed(2)),
+        eurRate: Number(eurRate.toFixed(4)),
+        amountBrl: Number((fee * eurRate).toFixed(2)),
+        status: 'previsto'
+      });
+      createdCount++;
+    });
+
+    if (createdCount > 0) saveState();
+    return { createdCount, ym };
+  }
+
+  function saveRgpdPdf(clientId, { id, fileName, dataUrl, storage }) {
     const client = getClientById(clientId);
     if (!client) return null;
     client.rgpdSigned = true;
     client.pendingNewContract = null;
     client.rgpdPdf = {
+      id: id || null,
+      storage: storage || (dataUrl ? 'inline' : 'idb'),
       fileName: fileName || `Contrato_RGPD_${client.nif}.pdf`,
-      dataUrl,
+      dataUrl: storage === 'idb' ? null : dataUrl || null,
       uploadedAt: new Date().toISOString().slice(0, 10)
     };
     saveState();
@@ -672,9 +754,10 @@ window.OrganizaPT.Store = (() => {
   function removeRgpdPdf(clientId) {
     const client = getClientById(clientId);
     if (!client) return null;
+    const oldId = client.rgpdPdf?.id;
     client.rgpdPdf = null;
     saveState();
-    return client;
+    return oldId;
   }
 
   return {
@@ -715,6 +798,8 @@ window.OrganizaPT.Store = (() => {
     addPayment,
     updatePayment,
     deletePayment,
+    generateMonthlyPayments,
+    validatePortugueseNIF,
     exportJSON,
     importJSON,
     resetDemoData,

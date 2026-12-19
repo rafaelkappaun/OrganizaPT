@@ -347,7 +347,7 @@ window.OrganizaPT.RGPD = (() => {
               : ''
           }
           <div>
-            <label class="block text-xs text-slate-600 mb-1">Anexar PDF assinado (pelo link, Chave Móvel Digital ou manual — máx. 2 MB):</label>
+            <label class="block text-xs text-slate-600 mb-1">Anexar PDF assinado (pelo link, Chave Móvel Digital ou manual — até 15 MB via IndexedDB):</label>
             <input id="rgpd-pdf-upload" type="file" accept="application/pdf,image/*" class="block w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-teal-100 file:text-teal-800 hover:file:bg-teal-200" />
           </div>
         </div>
@@ -394,7 +394,7 @@ window.OrganizaPT.RGPD = (() => {
                         </div>
                       </div>
                       ${
-                        h.rgpdPdf?.dataUrl
+                        h.rgpdPdf?.id || h.rgpdPdf?.dataUrl
                           ? `<button type="button" onclick="OrganizaPT.RGPD.downloadArchivedPdf('${client.id}', '${h.id}')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold">
                               ⬇ PDF Antigo
                             </button>`
@@ -442,14 +442,26 @@ window.OrganizaPT.RGPD = (() => {
     document.getElementById('rgpd-pdf-upload')?.addEventListener('change', (e) => {
       const file = e.target.files?.[0];
       if (!file) return;
-      if (file.size > 2 * 1024 * 1024) {
-        alert('O arquivo excede 2 MB. Por favor, compacte o PDF ou salve uma versão menor para armazenar localmente.');
+      if (file.size > 15 * 1024 * 1024) {
+        alert('O arquivo excede 15 MB. Por favor, escolha um PDF menor.');
         return;
       }
       const reader = new FileReader();
-      reader.onload = () => {
-        Store.saveRgpdPdf(clientId, { fileName: file.name, dataUrl: reader.result });
-        window.OrganizaPT.App.toast('PDF assinado salvo no cadastro do cliente!');
+      reader.onload = async () => {
+        const pdfId = `pdf_${clientId}_${Date.now().toString(36)}`;
+        try {
+          await window.OrganizaPT.PdfStorage.savePdf(pdfId, { fileName: file.name, dataUrl: reader.result });
+          Store.saveRgpdPdf(clientId, { id: pdfId, fileName: file.name, storage: 'idb' });
+          window.OrganizaPT.App.toast('PDF assinado salvo no IndexedDB (sem ocupar localStorage)!');
+        } catch (err) {
+          // Graceful fallback if IndexedDB unavailable
+          if (file.size <= 1.5 * 1024 * 1024) {
+            Store.saveRgpdPdf(clientId, { fileName: file.name, dataUrl: reader.result, storage: 'inline' });
+            window.OrganizaPT.App.toast('PDF assinado salvo!');
+          } else {
+            alert('Erro ao salvar no IndexedDB: ' + (err.message || err));
+          }
+        }
         openRgpdModal(clientId);
         window.OrganizaPT.App.refreshCurrentView();
       };
@@ -457,20 +469,39 @@ window.OrganizaPT.RGPD = (() => {
     });
   }
 
-  function downloadSignedPdf(clientId) {
-    const client = window.OrganizaPT.Store.getClientById(clientId);
-    if (!client || !client.rgpdPdf?.dataUrl) return;
+  async function triggerPdfDownload(pdfMeta, fallbackName) {
+    if (!pdfMeta) return;
+    let url = pdfMeta.dataUrl || null;
+    if (!url && pdfMeta.id && window.OrganizaPT.PdfStorage) {
+      const rec = await window.OrganizaPT.PdfStorage.getPdf(pdfMeta.id);
+      url = rec?.dataUrl || null;
+    }
+    if (!url) {
+      alert('PDF não encontrado neste navegador. Se você restaurou de um Backup JSON em outro dispositivo, anexe o PDF novamente ou abra pelo Google Drive.');
+      return;
+    }
     const a = document.createElement('a');
-    a.href = client.rgpdPdf.dataUrl;
-    a.download = client.rgpdPdf.fileName || `Contrato_RGPD_${client.nif}.pdf`;
+    a.href = url;
+    a.download = pdfMeta.fileName || fallbackName;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
   }
 
-  function removeSignedPdf(clientId) {
+  async function downloadSignedPdf(clientId) {
+    const client = window.OrganizaPT.Store.getClientById(clientId);
+    if (!client || !client.rgpdPdf) return;
+    await triggerPdfDownload(client.rgpdPdf, `Contrato_RGPD_${client.nif}.pdf`);
+  }
+
+  async function removeSignedPdf(clientId) {
     if (!confirm('Deseja remover o PDF anexado deste cliente?')) return;
-    window.OrganizaPT.Store.removeRgpdPdf(clientId);
+    const oldId = window.OrganizaPT.Store.removeRgpdPdf(clientId);
+    if (oldId && window.OrganizaPT.PdfStorage) {
+      try {
+        await window.OrganizaPT.PdfStorage.deletePdf(oldId);
+      } catch (_) {}
+    }
     window.OrganizaPT.App.toast('PDF removido.');
     openRgpdModal(clientId);
     window.OrganizaPT.App.refreshCurrentView();
@@ -496,16 +527,11 @@ window.OrganizaPT.RGPD = (() => {
     copyText(getSignatureUrl(client), 'Link do contrato + RGPD copiado!');
   }
 
-  function downloadArchivedPdf(clientId, contractId) {
+  async function downloadArchivedPdf(clientId, contractId) {
     const client = window.OrganizaPT.Store.getClientById(clientId);
     const entry = (client?.contractHistory || []).find((h) => h.id === contractId);
-    if (!entry?.rgpdPdf?.dataUrl) return;
-    const a = document.createElement('a');
-    a.href = entry.rgpdPdf.dataUrl;
-    a.download = entry.rgpdPdf.fileName || `Contrato_Anterior_${client.nif}.pdf`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
+    if (!entry?.rgpdPdf) return;
+    await triggerPdfDownload(entry.rgpdPdf, `Contrato_Anterior_${client.nif}.pdf`);
   }
 
   function copyWhatsAppInvite(clientId) {
