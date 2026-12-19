@@ -259,6 +259,20 @@ window.OrganizaPT.Views.Clients = (() => {
             </div>
           </div>
 
+          ${
+            client.pendingNewContract
+              ? `<div class="mt-4 p-3.5 rounded-xl bg-amber-50 border border-amber-300 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div class="text-xs text-amber-950">
+                    <div class="font-bold text-amber-900">🔄 Plano alterado — Novo Contrato Pendente de Assinatura!</div>
+                    <div>De <strong>${T.escapeHtml(client.pendingNewContract.previousPlan)}</strong> → Para <strong>${T.escapeHtml(client.pendingNewContract.newPlan)}</strong>. O contrato anterior foi arquivado.</div>
+                  </div>
+                  <button type="button" onclick="OrganizaPT.RGPD.openRgpdModal('${client.id}')" class="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shrink-0">
+                    📄 Enviar Novo Contrato p/ Assinatura
+                  </button>
+                </div>`
+              : ''
+          }
+
           <!-- Sub-Tabs -->
           <div class="mt-5 pt-4 border-t border-slate-100 flex flex-wrap gap-2">
             <button type="button" onclick="OrganizaPT.Views.Clients.setTab('checklist')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-colors ${
@@ -653,7 +667,12 @@ window.OrganizaPT.Views.Clients = (() => {
 
           <!-- Plan & Services Card -->
           <div class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-xs space-y-4">
-            <h4 class="text-base font-bold text-slate-900">📦 Plano &amp; Serviços Contratados</h4>
+            <div class="flex items-center justify-between gap-2">
+              <h4 class="text-base font-bold text-slate-900">📦 Plano &amp; Serviços Contratados</h4>
+              <button type="button" onclick="OrganizaPT.Views.Clients.openChangePlanModal('${client.id}')" class="px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-xs font-bold transition-colors">
+                🔄 Alterar Plano
+              </button>
+            </div>
 
             <div class="p-4 rounded-xl bg-teal-50/70 border border-teal-200">
               <div class="text-xs font-semibold text-teal-800 uppercase">Valor Mensal Acordado</div>
@@ -923,16 +942,133 @@ window.OrganizaPT.Views.Clients = (() => {
       };
 
       if (isEdit) {
-        Store.updateClient(client.id, payload);
-        window.OrganizaPT.App.toast('Cliente atualizado com sucesso!');
+        const res = Store.updateClient(client.id, payload);
+        window.OrganizaPT.App.closeModal();
+        window.OrganizaPT.App.refreshCurrentView();
+        if (res?.planChanged) {
+          window.OrganizaPT.App.toast('Plano alterado! Contrato anterior arquivado — envie o novo contrato para assinatura.');
+          window.OrganizaPT.RGPD.openRgpdModal(client.id);
+        } else {
+          window.OrganizaPT.App.toast('Cliente atualizado com sucesso!');
+        }
       } else {
         const created = Store.addClient(payload);
         selectedClientId = created.id;
+        window.OrganizaPT.App.closeModal();
+        window.OrganizaPT.App.refreshCurrentView();
         window.OrganizaPT.App.toast('Novo cliente cadastrado!');
       }
+    });
+  }
+
+  // ==================== CHANGE PLAN MODAL (TRIGGERS NEW CONTRACT) ====================
+  function openChangePlanModal(clientId) {
+    const Store = window.OrganizaPT.Store;
+    const T = window.OrganizaPT.Tooltips;
+    const client = Store.getClientById(clientId);
+    if (!client) return;
+
+    const services = Store.getServices();
+    const monthlyPlans = services.filter((s) => s.category === 'mensal');
+    const extraServicesCatalog = services.filter((s) => s.category === 'pontual');
+    const selectedExtraIds = new Set((client.extraServices || []).map((e) => e.serviceId));
+
+    const html = `
+      <div class="p-5 sm:p-6 border-b border-slate-200 flex items-center justify-between">
+        <div>
+          <h3 class="text-lg font-bold text-slate-900">🔄 Alterar Plano / Serviços — ${T.escapeHtml(client.name)}</h3>
+          <p class="text-xs text-slate-500">Ao alterar o plano, o contrato atual será arquivado e um Novo Contrato será gerado</p>
+        </div>
+        <button type="button" onclick="OrganizaPT.App.closeModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">✕</button>
+      </div>
+
+      <form id="change-plan-form" class="p-5 sm:p-6 overflow-y-auto space-y-4 text-sm">
+        <div class="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-950 leading-relaxed">
+          <strong>⚠️ Regra de Segurança Jurídica:</strong> Alterar o plano, o valor ou o regime fiscal gera automaticamente um <strong>Novo Contrato + Termo RGPD</strong> com o novo escopo fechado (incluídos vs. excluídos) para o cliente assinar novamente. O contrato anterior fica salvo no histórico.
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Perfil Fiscal em Portugal</label>
+          <select name="type" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-teal-500">
+            <option value="particular" ${client.type === 'particular' ? 'selected' : ''}>Particular / Assalariado</option>
+            <option value="independente_isento" ${client.type === 'independente_isento' ? 'selected' : ''}>Independente Isento (Art. 53)</option>
+            <option value="independente_iva" ${client.type === 'independente_iva' ? 'selected' : ''}>Independente com IVA</option>
+          </select>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Novo Plano Mensal</label>
+            <select name="planId" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-teal-500">
+              <option value="">Sem plano mensal (só pontuais)</option>
+              ${monthlyPlans
+                .map(
+                  (s) =>
+                    `<option value="${s.id}" ${client.planId === s.id ? 'selected' : ''}>${T.escapeHtml(s.name)} (€${s.priceEur}/mês)</option>`
+                )
+                .join('')}
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">OU Valor Mensal Personalizado (€)</label>
+            <input name="customMonthlyEur" type="number" step="0.01" min="0" value="${client.customMonthlyEur !== null && client.customMonthlyEur !== undefined ? client.customMonthlyEur : ''}" placeholder="Vazio = valor padrão do plano" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1.5">Serviços Extras Vinculados</label>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            ${extraServicesCatalog
+              .map(
+                (s) => `
+              <label class="flex items-center justify-between gap-2 p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer text-xs">
+                <span class="flex items-center gap-2">
+                  <input type="checkbox" name="extraService" value="${s.id}" class="accent-teal-600" ${selectedExtraIds.has(s.id) ? 'checked' : ''} />
+                  <span class="font-medium text-slate-800">${T.escapeHtml(s.name)}</span>
+                </span>
+                <span class="font-bold text-teal-700">€${s.priceEur}</span>
+              </label>
+            `
+              )
+              .join('')}
+          </div>
+        </div>
+
+        <div class="pt-3 border-t border-slate-200 flex justify-end gap-2">
+          <button type="button" onclick="OrganizaPT.App.closeModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm">Cancelar</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-sm shadow-xs">
+            🔄 Confirmar Alteração &amp; Gerar Novo Contrato
+          </button>
+        </div>
+      </form>
+    `;
+
+    window.OrganizaPT.App.openModal(html);
+
+    document.getElementById('change-plan-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const checkedExtras = Array.from(e.target.querySelectorAll('input[name="extraService"]:checked')).map((el) => {
+        const srv = Store.getServiceById(el.value);
+        return { serviceId: srv.id, name: srv.name, priceEur: srv.priceEur };
+      });
+
+      const res = Store.changeClientPlan(client.id, {
+        type: fd.get('type'),
+        planId: fd.get('planId'),
+        customMonthlyEur: fd.get('customMonthlyEur'),
+        extraServices: checkedExtras
+      });
 
       window.OrganizaPT.App.closeModal();
       window.OrganizaPT.App.refreshCurrentView();
+
+      if (res?.planChanged) {
+        window.OrganizaPT.App.toast('Plano alterado! Novo contrato pronto para envio e assinatura.');
+        window.OrganizaPT.RGPD.openRgpdModal(client.id);
+      } else {
+        window.OrganizaPT.App.toast('Nenhuma alteração de plano detectada.');
+      }
     });
   }
 
@@ -1130,6 +1266,7 @@ window.OrganizaPT.Views.Clients = (() => {
     addCustomStep,
     saveQuickRevenue,
     openClientModal,
+    openChangePlanModal,
     confirmDeleteClient,
     copyWhatsApp,
     unlockVault,

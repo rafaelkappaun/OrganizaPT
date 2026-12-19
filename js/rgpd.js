@@ -226,6 +226,16 @@ window.OrganizaPT.RGPD = (() => {
       </div>
 
       <div class="p-5 sm:p-6 overflow-y-auto space-y-5 text-sm">
+        ${
+          client.pendingNewContract
+            ? `<div class="p-4 rounded-xl bg-amber-50 border border-amber-300 text-xs text-amber-950 space-y-1">
+                <div class="font-bold text-amber-900">🔄 Alteração de Plano Detectada (${Store.formatDateBR(client.pendingNewContract.changedAt)}) — Novo Contrato Obrigatório</div>
+                <div>De: <strong>${T.escapeHtml(client.pendingNewContract.previousPlan)}</strong> → Para: <strong>${T.escapeHtml(client.pendingNewContract.newPlan)}</strong></div>
+                <div class="text-amber-800">O contrato anterior foi arquivado no histórico abaixo. Envie o novo link atualizado para o cliente assinar!</div>
+              </div>`
+            : ''
+        }
+
         <!-- Contract Scope Preview (Plan-Specific!) -->
         <div class="p-4 rounded-xl bg-teal-50/70 border border-teal-200 space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
@@ -366,6 +376,38 @@ window.OrganizaPT.RGPD = (() => {
             </button>
           </div>
         </form>
+
+        ${
+          client.contractHistory?.length
+            ? `<div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
+                <div class="text-xs font-bold text-slate-700 uppercase">🗂 Histórico de Contratos Anteriores (${client.contractHistory.length})</div>
+                <div class="space-y-2">
+                  ${client.contractHistory
+                    .map(
+                      (h) => `
+                    <div class="p-3 rounded-xl bg-white border border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <div>
+                        <div class="font-bold text-slate-800">${T.escapeHtml(h.planLabel)}</div>
+                        <div class="text-[11px] text-slate-500">
+                          Arquivado em ${Store.formatDateBR(h.archivedAt)} · ${T.escapeHtml(h.reason)}
+                          ${h.rgpdSignature?.hash ? ` · Hash: <span class="font-mono">${T.escapeHtml(h.rgpdSignature.hash)}</span>` : ''}
+                        </div>
+                      </div>
+                      ${
+                        h.rgpdPdf?.dataUrl
+                          ? `<button type="button" onclick="OrganizaPT.RGPD.downloadArchivedPdf('${client.id}', '${h.id}')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold">
+                              ⬇ PDF Antigo
+                            </button>`
+                          : ''
+                      }
+                    </div>
+                  `
+                    )
+                    .join('')}
+                </div>
+              </div>`
+            : ''
+        }
       </div>
     `;
 
@@ -454,6 +496,18 @@ window.OrganizaPT.RGPD = (() => {
     copyText(getSignatureUrl(client), 'Link do contrato + RGPD copiado!');
   }
 
+  function downloadArchivedPdf(clientId, contractId) {
+    const client = window.OrganizaPT.Store.getClientById(clientId);
+    const entry = (client?.contractHistory || []).find((h) => h.id === contractId);
+    if (!entry?.rgpdPdf?.dataUrl) return;
+    const a = document.createElement('a');
+    a.href = entry.rgpdPdf.dataUrl;
+    a.download = entry.rgpdPdf.fileName || `Contrato_Anterior_${client.nif}.pdf`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  }
+
   function copyWhatsAppInvite(clientId) {
     const client = window.OrganizaPT.Store.getClientById(clientId);
     if (!client) return;
@@ -461,14 +515,18 @@ window.OrganizaPT.RGPD = (() => {
     const contract = buildPlanContractDetails(client);
     const url = getSignatureUrl(client);
 
+    const intro = client.pendingNewContract
+      ? `Conforme combinamos a *alteração do seu plano* (de _${client.pendingNewContract.previousPlan}_ para *${contract.planTitle}* — ${contract.billingLabel}), atualizei o nosso *Contrato de Prestação de Serviços + Termo RGPD* (NIF ${client.nif}) com o novo escopo fechado.`
+      : `Para sua segurança e transparência total, preparei o nosso *Contrato de Prestação de Serviços de Apoio Administrativo + Termo de Confidencialidade & RGPD* já preenchido com seus dados (NIF ${client.nif}) e o escopo exato do plano *${contract.planTitle}* (${contract.billingLabel}).`;
+
     const msg = [
       `Olá, ${firstName}! Tudo bem? 😊`,
       ``,
-      `Para sua segurança e transparência total, preparei o nosso *Contrato de Prestação de Serviços de Apoio Administrativo + Termo de Confidencialidade & RGPD* já preenchido com seus dados (NIF ${client.nif}) e o escopo exato do plano *${contract.planTitle}* (${contract.billingLabel}).`,
+      intro,
       ``,
       `📌 Sem fidelização: pode ser encerrado a qualquer momento sem multa.`,
       ``,
-      `Você pode ler todos os detalhes e assinar direto pelo celular neste link seguro:`,
+      `Você pode ler todos os detalhes e assinar o novo contrato direto pelo celular neste link seguro:`,
       url,
       ``,
       `Ao assinar, basta clicar no botão verde da página para me enviar o comprovativo aqui no WhatsApp. Qualquer dúvida estou à disposição!`
@@ -483,6 +541,7 @@ window.OrganizaPT.RGPD = (() => {
     copyLink,
     copyWhatsAppInvite,
     downloadSignedPdf,
-    removeSignedPdf
+    removeSignedPdf,
+    downloadArchivedPdf
   };
 })();

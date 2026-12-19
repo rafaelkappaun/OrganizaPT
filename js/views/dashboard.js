@@ -67,7 +67,15 @@ window.OrganizaPT.Views.Dashboard = (() => {
     // Client alerts
     const alerts = [];
     clients.forEach((c) => {
-      if (!c.rgpdSigned) {
+      if (c.pendingNewContract) {
+        alerts.push({
+          clientId: c.id,
+          clientName: c.name,
+          level: 'vermelho',
+          title: 'Plano alterado — Novo Contrato pendente de assinatura',
+          detail: `Novo plano: ${c.pendingNewContract.newPlan}. Envie o novo link de assinatura.`
+        });
+      } else if (!c.rgpdSigned) {
         alerts.push({
           clientId: c.id,
           clientName: c.name,

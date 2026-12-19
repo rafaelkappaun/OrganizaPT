@@ -179,6 +179,38 @@ window.OrganizaPT.Store = (() => {
     return client;
   }
 
+  function getPlanSummaryLabel(client) {
+    const srv = client.planId ? getServiceById(client.planId) : null;
+    const fee = getClientMonthlyFee(client);
+    const title = srv ? srv.name : fee > 0 ? 'Plano Personalizado' : 'Serviços Pontuais';
+    return fee > 0 ? `${title} (${formatEur(fee)}/mês)` : title;
+  }
+
+  function hasPlanChanged(prev, next) {
+    const prevExtras = JSON.stringify((prev.extraServices || []).map((e) => `${e.serviceId}:${e.priceEur}`).sort());
+    const nextExtras = JSON.stringify((next.extraServices || []).map((e) => `${e.serviceId}:${e.priceEur}`).sort());
+    return (
+      (prev.planId || '') !== (next.planId || '') ||
+      (prev.customMonthlyEur ?? null) !== (next.customMonthlyEur ?? null) ||
+      prev.type !== next.type ||
+      prevExtras !== nextExtras
+    );
+  }
+
+  function archiveCurrentContract(client, reason) {
+    if (!client.rgpdSigned && !client.rgpdSignature && !client.rgpdPdf) return client.contractHistory || [];
+    const history = Array.isArray(client.contractHistory) ? [...client.contractHistory] : [];
+    history.unshift({
+      id: uid('ctr'),
+      archivedAt: new Date().toISOString().slice(0, 10),
+      reason: reason || 'Alteração de plano',
+      planLabel: getPlanSummaryLabel(client),
+      rgpdSignature: client.rgpdSignature ? { ...client.rgpdSignature } : null,
+      rgpdPdf: client.rgpdPdf ? { ...client.rgpdPdf } : null
+    });
+    return history;
+  }
+
   function updateClient(id, updates) {
     const idx = state.clients.findIndex((c) => c.id === id);
     if (idx === -1) return null;
@@ -186,24 +218,50 @@ window.OrganizaPT.Store = (() => {
     const typeChanged = updates.type && updates.type !== prev.type;
     const { buildChecklist } = window.OrganizaPT.Data;
 
-    state.clients[idx] = {
+    const normalizedCustom =
+      updates.customMonthlyEur === '' || updates.customMonthlyEur === null
+        ? null
+        : updates.customMonthlyEur !== undefined
+        ? Number(parseFloat(updates.customMonthlyEur).toFixed(2))
+        : prev.customMonthlyEur;
+
+    const candidate = {
       ...prev,
       ...updates,
       nif: updates.nif !== undefined ? String(updates.nif).replace(/\D/g, '').slice(0, 9) : prev.nif,
-      customMonthlyEur:
-        updates.customMonthlyEur === '' || updates.customMonthlyEur === null
-          ? null
-          : updates.customMonthlyEur !== undefined
-          ? Number(parseFloat(updates.customMonthlyEur).toFixed(2))
-          : prev.customMonthlyEur,
+      customMonthlyEur: normalizedCustom,
       annualRevenueEur:
         updates.annualRevenueEur !== undefined
           ? Number(parseFloat(updates.annualRevenueEur || 0).toFixed(2))
           : prev.annualRevenueEur,
       checklist: typeChanged ? buildChecklist(updates.type, []) : prev.checklist
     };
+
+    const planChanged = hasPlanChanged(prev, candidate);
+    if (planChanged) {
+      candidate.contractHistory = archiveCurrentContract(prev, 'Alteração de plano / serviços');
+      candidate.rgpdSigned = false;
+      candidate.rgpdSignature = null;
+      candidate.rgpdPdf = null;
+      candidate.pendingNewContract = {
+        changedAt: new Date().toISOString().slice(0, 10),
+        previousPlan: getPlanSummaryLabel(prev),
+        newPlan: getPlanSummaryLabel(candidate)
+      };
+    }
+
+    state.clients[idx] = candidate;
     saveState();
-    return state.clients[idx];
+    return { client: state.clients[idx], planChanged };
+  }
+
+  function changeClientPlan(id, { type, planId, customMonthlyEur, extraServices }) {
+    return updateClient(id, {
+      type,
+      planId,
+      customMonthlyEur,
+      extraServices
+    });
   }
 
   function deleteClient(id) {
@@ -584,11 +642,13 @@ window.OrganizaPT.Store = (() => {
     const client = getClientById(clientId);
     if (!client) return null;
     client.rgpdSigned = true;
+    client.pendingNewContract = null;
     client.rgpdSignature = {
       ...(client.rgpdSignature || {}),
       hash: (hash || '').trim(),
       signedAt: signedAt || new Date().toISOString().slice(0, 10),
-      method: method || 'Link Eletrônico (eIDAS)'
+      method: method || 'Link Eletrônico (eIDAS)',
+      planLabel: getPlanSummaryLabel(client)
     };
     saveState();
     return client;
@@ -598,8 +658,9 @@ window.OrganizaPT.Store = (() => {
     const client = getClientById(clientId);
     if (!client) return null;
     client.rgpdSigned = true;
+    client.pendingNewContract = null;
     client.rgpdPdf = {
-      fileName: fileName || `Termo_RGPD_${client.nif}.pdf`,
+      fileName: fileName || `Contrato_RGPD_${client.nif}.pdf`,
       dataUrl,
       uploadedAt: new Date().toISOString().slice(0, 10)
     };
@@ -638,6 +699,7 @@ window.OrganizaPT.Store = (() => {
     getClientMonthlyFee,
     addClient,
     updateClient,
+    changeClientPlan,
     updateClientFiscalProfile,
     saveClientAiPlan,
     updateClientVault,
