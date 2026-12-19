@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Assinatura Digital — Termo de Confidencialidade &amp; RGPD (OrganizaPT)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body { font-family: 'Inter', system-ui, sans-serif; }
+    #sig-canvas { touch-action: none; }
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #ffffff !important; }
+      .print-flat { box-shadow: none !important; border: none !important; padding: 0 !important; }
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen py-6 px-3 sm:px-6">
+
+  <div class="max-w-3xl mx-auto space-y-5">
+    <!-- Top Brand Header -->
+    <header class="no-print flex items-center justify-between bg-slate-900 text-white rounded-2xl px-5 py-4 shadow-md">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-teal-500 to-emerald-600 flex items-center justify-center font-extrabold text-sm">PT</div>
+        <div>
+          <div class="font-bold text-sm sm:text-base">OrganizaPT — Assinatura Eletrónica</div>
+          <div class="text-[11px] text-slate-300">Termo de Confidencialidade &amp; Consentimento RGPD (Portugal)</div>
+        </div>
+      </div>
+      <span class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 text-[11px] font-semibold border border-emerald-400/30">
+        ⚖️ Regulamento eIDAS / RGPD
+      </span>
+    </header>
+
+    <!-- Error Container (if link is broken) -->
+    <div id="error-box" class="hidden bg-white rounded-2xl border border-rose-200 p-8 text-center shadow-sm">
+      <div class="text-3xl mb-2">⚠️</div>
+      <h1 class="text-lg font-bold text-slate-900">Link de assinatura inválido ou incompleto</h1>
+      <p class="text-sm text-slate-600 mt-1">Solicite ao seu assistente um novo link gerado pelo OrganizaPT.</p>
+    </div>
+
+    <!-- Main Document Card -->
+    <main id="doc-container" class="hidden bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-8 print-flat space-y-6">
+      <!-- Document Title -->
+      <div class="border-b border-slate-200 pb-4 text-center">
+        <div class="text-[11px] font-bold uppercase tracking-widest text-teal-700">República Portuguesa · Regulamento (UE) 2016/679 (RGPD)</div>
+        <h1 class="text-lg sm:text-xl font-extrabold text-slate-900 mt-1">
+          TERMO DE CONFIDENCIALIDADE, SIGILO E CONSENTIMENTO PARA TRATAMENTO DE DADOS FISCAIS
+        </h1>
+        <p class="text-xs text-slate-500 mt-1">Emitido em <span id="doc-issued-at">—</span></p>
+      </div>
+
+      <!-- Parties Box -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs bg-slate-50 p-4 rounded-xl border border-slate-200">
+        <div class="space-y-1">
+          <div class="font-bold text-slate-900 uppercase text-[11px] text-teal-800">1. Titular dos Dados (Cliente)</div>
+          <div><strong>Nome:</strong> <span id="c-name">—</span></div>
+          <div><strong>NIF:</strong> <span id="c-nif" class="font-mono font-bold">—</span></div>
+          <div><strong>E-mail:</strong> <span id="c-email">—</span></div>
+          <div><strong>Perfil:</strong> <span id="c-type">—</span></div>
+        </div>
+        <div class="space-y-1">
+          <div class="font-bold text-slate-900 uppercase text-[11px] text-teal-800">2. Prestador de Apoio Administrativo</div>
+          <div><strong>Nome:</strong> <span id="a-name">—</span></div>
+          <div><strong>Documento (CPF/NIF):</strong> <span id="a-doc">—</span></div>
+          <div><strong>E-mail:</strong> <span id="a-email">—</span></div>
+          <div><strong>WhatsApp:</strong> <span id="a-wa">—</span></div>
+        </div>
+      </div>
+
+      <!-- Clauses -->
+      <article id="term-text" class="space-y-3.5 text-xs sm:text-sm text-slate-700 leading-relaxed">
+        <p>
+          <strong>CLÁUSULA 1.ª — OBJETO E ÂMBITO DE ATUAÇÃO:</strong> O presente Termo regula a prestação de serviços de <strong>apoio administrativo, organização documental e acompanhamento de prazos fiscais em Portugal</strong> (nomeadamente conferência do portal e-Fatura, organização de Recibos Verdes, acompanhamento de calendário do IRS e Segurança Social Direta). O Cliente declara estar plenamente ciente de que o Prestador atua exclusivamente como <strong>assistente administrativo e financeiro</strong>, <strong>não atuando nem assinando na qualidade de Contabilista Certificado inscrito na Ordem dos Contabilistas Certificados (OCC)</strong>, nem substituindo parecer jurídico ou contabilístico oficial quando legalmente exigido.
+        </p>
+        <p>
+          <strong>CLÁUSULA 2.ª — SIGILO E CONFIDENCIALIDADE:</strong> O Prestador obriga-se a manter absoluto sigilo sobre todos os documentos, faturas, rendimentos, dados bancários (IBAN), NIF, NISS e quaisquer credenciais de acesso (preferencialmente via <em>Subutilizador</em> no Portal das Finanças) que lhe sejam confiados, comprometendo-se a não os divulgar, ceder ou utilizar para qualquer finalidade alheia ao apoio contratado pelo Cliente.
+        </p>
+        <p>
+          <strong>CLÁUSULA 3.ª — CONSENTIMENTO RGPD (REGULAMENTO UE 2016/679):</strong> Nos termos do Regulamento Geral sobre a Proteção de Dados (RGPD), o Cliente autoriza expressamente o tratamento dos seus dados pessoais e fiscais estritamente necessários à organização das suas obrigações em Portugal. O Cliente pode, a qualquer momento, solicitar acesso, retificação, revogação deste consentimento ou eliminação definitiva dos seus dados e credenciais, bem como alterar a sua senha no Portal das Finanças ou revogar o Subutilizador.
+        </p>
+        <p>
+          <strong>CLÁUSULA 4.ª — RESPONSABILIDADE E VALIDADE ELETRÓNICA:</strong> As submissões fiscais oficiais dependem sempre da veracidade das informações fornecidas pelo Cliente. As partes reconhecem a validade jurídica da assinatura eletrónica do presente Termo nos termos do <strong>Regulamento (UE) n.º 910/2014 (eIDAS)</strong> e do <strong>Decreto-Lei n.º 12/2021</strong>, podendo ainda, caso desejem, optar pela assinatura qualificada com Chave Móvel Digital (CMD).
+        </p>
+      </article>
+
+      <!-- Signature Interactive Area (Before Signing) -->
+      <section id="sign-section" class="no-print border-t border-slate-200 pt-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-sm font-bold text-slate-900">✍️ Assine abaixo (dedo no celular ou mouse no computador)</h2>
+          <button type="button" id="clear-sig-btn" class="text-xs font-semibold text-slate-600 hover:text-rose-600 underline">Limpar assinatura</button>
+        </div>
+
+        <div class="rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 overflow-hidden">
+          <canvas id="sig-canvas" class="w-full h-40 block cursor-crosshair"></canvas>
+        </div>
+
+        <label class="flex items-start gap-2.5 cursor-pointer text-xs sm:text-sm text-slate-700 bg-teal-50/60 p-3.5 rounded-xl border border-teal-200">
+          <input id="agree-checkbox" type="checkbox" class="w-4 h-4 mt-0.5 accent-teal-600 shrink-0" />
+          <span>
+            Li e concordo integralmente com o <strong>Termo de Confidencialidade e Consentimento RGPD</strong> acima, confirmando minha identidade (<strong id="agree-nif-label">NIF</strong>) e ciente do caráter administrativo do apoio prestado.
+          </span>
+        </label>
+
+        <div class="flex flex-col sm:flex-row gap-2.5">
+          <button type="button" id="submit-sign-btn" class="flex-1 py-3 px-5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-sm shadow-sm transition-colors">
+            ✓ Assinar Eletronicamente e Gerar Comprovativo
+          </button>
+          <button type="button" onclick="window.print()" class="py-3 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs sm:text-sm transition-colors">
+            🖨 Salvar PDF p/ Chave Móvel Digital (CMD)
+          </button>
+        </div>
+      </section>
+
+      <!-- Signed Certificate Area (Visible After Signing & in Print) -->
+      <section id="signed-certificate" class="hidden border-t-2 border-emerald-200 pt-5 space-y-4">
+        <div class="p-4 sm:p-5 rounded-2xl bg-emerald-50 border border-emerald-200 space-y-3">
+          <div class="flex items-center justify-between flex-wrap gap-2">
+            <div class="text-sm font-extrabold text-emerald-900 flex items-center gap-2">
+              <span>✅</span> DOCUMENTO ASSINADO ELETRONICAMENTE
+            </div>
+            <span id="cert-code" class="px-2.5 py-1 rounded-lg bg-white border border-emerald-300 font-mono text-xs font-bold text-emerald-900">OPT-—</span>
+          </div>
+
+          <div class="bg-white rounded-xl border border-emerald-200 p-3 flex flex-col items-center">
+            <img id="signed-img" alt="Assinatura do Cliente" class="max-h-28 object-contain" />
+            <div class="w-64 border-t border-slate-300 mt-2 pt-1 text-center text-xs font-bold text-slate-800" id="signed-name-line">—</div>
+            <div class="text-[11px] text-slate-500">NIF <span id="signed-nif-line">—</span></div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] text-emerald-900 font-mono bg-white/70 p-3 rounded-xl border border-emerald-200">
+            <div><strong>Data/Hora (UTC):</strong> <span id="cert-ts">—</span></div>
+            <div><strong>Base Legal:</strong> eIDAS (UE 910/2014) / RGPD</div>
+            <div class="sm:col-span-2 break-all"><strong>Integridade SHA-256:</strong> <span id="cert-sha">—</span></div>
+          </div>
+        </div>
+
+        <div class="no-print flex flex-col sm:flex-row gap-2.5">
+          <button type="button" id="send-wa-btn" class="flex-1 py-3 px-5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-sm transition-colors">
+            📲 Enviar Comprovativo no WhatsApp do Assistente
+          </button>
+          <button type="button" onclick="window.print()" class="py-3 px-5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-sm transition-colors">
+            🖨 Salvar / Imprimir PDF Assinado
+          </button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    (() => {
+      function decodePayload(str) {
+        const b64 = str.replace(/-/g, '+').replace(/_/g, '/');
+        const pad = b64.length % 4 ? '='.repeat(4 - (b64.length % 4)) : '';
+        const binary = atob(b64 + pad);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+        return JSON.parse(new TextDecoder().decode(bytes));
+      }
+
+      async function sha256Hex(message) {
+        const msgBuffer = new TextEncoder().encode(message);
+        const hashBuffer = await crypto.subtle.digest('SHA-256', msgBuffer);
+        return Array.from(new Uint8Array(hashBuffer))
+          .map((b) => b.toString(16).padStart(2, '0'))
+          .join('');
+      }
+
+      const params = new URLSearchParams(window.location.search);
+      const raw = params.get('d');
+      if (!raw) {
+        document.getElementById('error-box').classList.remove('hidden');
+        return;
+      }
+
+      let data;
+      try {
+        data = decodePayload(raw);
+      } catch (e) {
+        document.getElementById('error-box').classList.remove('hidden');
+        return;
+      }
+
+      document.getElementById('doc-container').classList.remove('hidden');
+
+      // Populate fields
+      const fmtDate = (iso) => {
+        if (!iso) return new Date().toLocaleDateString('pt-PT');
+        const [y, m, d] = iso.split('-');
+        return d ? `${d}/${m}/${y}` : iso;
+      };
+      document.getElementById('doc-issued-at').textContent = fmtDate(data.issuedAt);
+      document.getElementById('c-name').textContent = data.client?.name || '—';
+      document.getElementById('c-nif').textContent = data.client?.nif || '—';
+      document.getElementById('c-email').textContent = data.client?.email || '—';
+      document.getElementById('c-type').textContent = data.client?.typeLabel || '—';
+      document.getElementById('agree-nif-label').textContent = `NIF ${data.client?.nif || ''}`;
+
+      document.getElementById('a-name').textContent = data.assistant?.name || 'Assistente Financeiro PT';
+      document.getElementById('a-doc').textContent = data.assistant?.document || '—';
+      document.getElementById('a-email').textContent = data.assistant?.email || '—';
+      document.getElementById('a-wa').textContent = data.assistant?.whatsapp || '—';
+
+      // Setup Canvas Signature Pad
+      const canvas = document.getElementById('sig-canvas');
+      const ctx = canvas.getContext('2d');
+      let drawing = false;
+      let hasDrawn = false;
+
+      function resizeCanvas() {
+        const ratio = Math.max(window.devicePixelRatio || 1, 1);
+        const rect = canvas.getBoundingClientRect();
+        canvas.width = rect.width * ratio;
+        canvas.height = rect.height * ratio;
+        ctx.scale(ratio, ratio);
+        ctx.lineWidth = 2.2;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.strokeStyle = '#0f172a';
+      }
+      resizeCanvas();
+      window.addEventListener('resize', () => {
+        if (!hasDrawn) resizeCanvas();
+      });
+
+      function getPos(e) {
+        const rect = canvas.getBoundingClientRect();
+        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+        return { x: clientX - rect.left, y: clientY - rect.top };
+      }
+
+      const start = (e) => {
+        drawing = true;
+        hasDrawn = true;
+        const p = getPos(e);
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y);
+      };
+      const move = (e) => {
+        if (!drawing) return;
+        e.preventDefault();
+        const p = getPos(e);
+        ctx.lineTo(p.x, p.y);
+        ctx.stroke();
+      };
+      const end = () => {
+        drawing = false;
+      };
+
+      canvas.addEventListener('mousedown', start);
+      canvas.addEventListener('mousemove', move);
+      window.addEventListener('mouseup', end);
+      canvas.addEventListener('touchstart', start, { passive: false });
+      canvas.addEventListener('touchmove', move, { passive: false });
+      window.addEventListener('touchend', end);
+
+      document.getElementById('clear-sig-btn').addEventListener('click', () => {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        hasDrawn = false;
+      });
+
+      document.getElementById('submit-sign-btn').addEventListener('click', async () => {
+        const agreed = document.getElementById('agree-checkbox').checked;
+        if (!agreed) {
+          alert('Por favor, marque a caixa confirmando que leu e concorda com o Termo de Confidencialidade e RGPD.');
+          return;
+        }
+        if (!hasDrawn) {
+          alert('Por favor, desenhe sua assinatura no quadro acima antes de confirmar.');
+          return;
+        }
+
+        const timestamp = new Date().toISOString();
+        const sigDataUrl = canvas.toDataURL('image/png');
+        const fullText = document.getElementById('term-text').innerText;
+        const hashHex = await sha256Hex(`${data.client?.name}|${data.client?.nif}|${timestamp}|${fullText}`);
+        const shortCode = `OPT-${hashHex.slice(0, 12).toUpperCase()}`;
+
+        document.getElementById('signed-img').src = sigDataUrl;
+        document.getElementById('signed-name-line').textContent = data.client?.name || '';
+        document.getElementById('signed-nif-line').textContent = data.client?.nif || '';
+        document.getElementById('cert-code').textContent = shortCode;
+        document.getElementById('cert-ts').textContent = timestamp;
+        document.getElementById('cert-sha').textContent = hashHex;
+
+        document.getElementById('sign-section').classList.add('hidden');
+        document.getElementById('signed-certificate').classList.remove('hidden');
+
+        // Configure WhatsApp confirmation button
+        document.getElementById('send-wa-btn').addEventListener('click', () => {
+          const msg = [
+            `Olá! Acabei de assinar eletronicamente o *Termo de Confidencialidade & RGPD* do OrganizaPT. ✅`,
+            ``,
+            `👤 Cliente: ${data.client?.name || ''}`,
+            `🆔 NIF: ${data.client?.nif || ''}`,
+            `🔐 Código de Verificação: *${shortCode}*`,
+            `🕒 Data/Hora (UTC): ${timestamp}`,
+            ``,
+            `Também salvei o PDF assinado para meu controle.`
+          ].join('\n');
+
+          const waDigits = String(data.assistant?.whatsapp || '').replace(/\D/g, '');
+          if (waDigits.length >= 9) {
+            window.open(`https://wa.me/${waDigits}?text=${encodeURIComponent(msg)}`, '_blank');
+          } else if (navigator.clipboard) {
+            navigator.clipboard.writeText(msg).then(() => {
+              alert(`Comprovativo copiado! Cole no WhatsApp do seu assistente.\nCódigo: ${shortCode}`);
+            });
+          } else {
+            alert(`Envie este código ao seu assistente: ${shortCode}`);
+          }
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

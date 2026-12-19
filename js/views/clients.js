@@ -460,77 +460,217 @@ window.OrganizaPT.Views.Clients = (() => {
     const Store = window.OrganizaPT.Store;
     const Data = window.OrganizaPT.Data;
     const T = window.OrganizaPT.Tooltips;
+    const Vault = window.OrganizaPT.Vault;
 
     const planSrv = client.planId ? Store.getServiceById(client.planId) : null;
     const monthlyFee = Store.getClientMonthlyFee(client);
     const eurRate = Store.getEurRate();
+    const hasVaultData = Boolean(client.vaultEncrypted && client.vaultEncrypted.ct);
+    const unlocked = Vault.isUnlocked();
+    const cachedCreds = unlocked ? Vault.getCached(client.id) : null;
+
+    // If unlocked globally but not yet decrypted for this client, trigger async decrypt and re-render
+    if (unlocked && !cachedCreds) {
+      Vault.getDecryptedForClient(client)
+        .then(() => window.OrganizaPT.App.refreshCurrentView())
+        .catch(() => {
+          Vault.lock();
+          window.OrganizaPT.App.refreshCurrentView();
+        });
+    }
+
+    const creds = cachedCreds || { portalCode: '', portalPassword: '', niss: '', ssdPassword: '', accessNotes: '' };
 
     return `
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        <!-- Security & RGPD Card -->
+      <div class="space-y-5">
+        <!-- Encrypted Credential Vault (Portal das Finanças & SSD) -->
         <div class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-xs space-y-4">
-          <h4 class="text-base font-bold text-slate-900">🛡️ Segurança &amp; Conformidade Legal</h4>
-          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600 leading-relaxed">
-            <strong>Proteção de Senhas:</strong> Por boas práticas de ${T.term('RGPD')}, este sistema <strong>não armazena senhas em texto puro</strong>. Prefira sempre orientar o cliente a criar um ${T.term('Subutilizador')} no ${T.term('Portal das Finanças')}.
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h4 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                <span>🔐</span> Cofre Seguro de Acessos (${T.term('Portal das Finanças')} &amp; ${T.term('SSD')})
+              </h4>
+              <p class="text-xs text-slate-500 mt-0.5">
+                Criptografia local <strong>AES-256-GCM</strong> protegida pelo seu PIN Mestre (senhas nunca ficam em texto puro). Prefira sempre ${T.term('Subutilizador')}.
+              </p>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <button type="button" onclick="OrganizaPT.Views.Clients.copyField('${T.escapeHtml(client.nif)}', 'NIF')" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold font-mono">
+                📋 NIF: ${T.escapeHtml(client.nif)}
+              </button>
+              ${
+                unlocked
+                  ? `<button type="button" onclick="OrganizaPT.Views.Clients.lockVault()" class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold">
+                      🔒 Bloquear Cofre
+                    </button>`
+                  : ''
+              }
+            </div>
           </div>
 
-          <div class="space-y-3 text-sm">
-            <div class="flex items-center justify-between p-3 rounded-xl border border-slate-100 bg-slate-50/50">
-              <span class="text-slate-600">Termo de Confidencialidade / RGPD</span>
+          ${
+            !unlocked
+              ? `
+                <form onsubmit="OrganizaPT.Views.Clients.unlockVault(event, '${client.id}')" class="p-4 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-end gap-3">
+                  <div class="flex-1">
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">
+                      ${
+                        hasVaultData
+                          ? '🔒 Credenciais salvas e criptografadas — Digite seu PIN Mestre para visualizar/editar:'
+                          : '🔑 Crie um PIN Mestre (mín. 4 dígitos/caracteres) para salvar o Código de Cadastro e Senha com criptografia:'
+                      }
+                    </label>
+                    <input id="vault-pin-input" type="password" required minlength="4" autocomplete="off" placeholder="Digite seu PIN Mestre..." class="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" />
+                  </div>
+                  <button type="submit" class="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs sm:text-sm font-semibold shrink-0">
+                    ${hasVaultData ? '🔓 Desbloquear Cofre' : '🔓 Ativar Cofre'}
+                  </button>
+                </form>
+              `
+              : `
+                <form onsubmit="OrganizaPT.Views.Clients.saveVault(event, '${client.id}')" class="space-y-4">
+                  <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <!-- Portal das Finanças -->
+                    <div class="p-4 rounded-xl bg-teal-50/40 border border-teal-200 space-y-3">
+                      <div class="text-xs font-bold text-teal-900 uppercase">🇵🇹 Portal das Finanças</div>
+                      <div>
+                        <label class="block text-xs font-medium text-slate-700 mb-1">Código de Subutilizador / Cadastro</label>
+                        <div class="flex gap-1.5">
+                          <input id="v-portal-code" name="portalCode" type="text" value="${T.escapeHtml(creds.portalCode)}" placeholder="Ex.: NIF/1 ou código subutilizador" class="flex-1 px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-mono" />
+                          <button type="button" onclick="OrganizaPT.Views.Clients.copyInput('v-portal-code', 'Código de Cadastro')" class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-xs hover:bg-slate-50" title="Copiar">📋</button>
+                        </div>
+                      </div>
+                      <div>
+                        <label class="block text-xs font-medium text-slate-700 mb-1">Senha de Acesso (Portal das Finanças)</label>
+                        <div class="flex gap-1.5">
+                          <input id="v-portal-pass" name="portalPassword" type="password" value="${T.escapeHtml(creds.portalPassword)}" placeholder="••••••••" class="flex-1 px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-mono" />
+                          <button type="button" onclick="const e=document.getElementById('v-portal-pass'); e.type=e.type==='password'?'text':'password';" class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-xs hover:bg-slate-50" title="Ver/Ocultar">👁</button>
+                          <button type="button" onclick="OrganizaPT.Views.Clients.copyInput('v-portal-pass', 'Senha Finanças')" class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-xs hover:bg-slate-50" title="Copiar">📋</button>
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- Segurança Social Direta -->
+                    <div class="p-4 rounded-xl bg-sky-50/40 border border-sky-200 space-y-3">
+                      <div class="text-xs font-bold text-sky-900 uppercase">🛡️ Segurança Social Direta (SSD)</div>
+                      <div>
+                        <label class="block text-xs font-medium text-slate-700 mb-1">NISS (11 dígitos)</label>
+                        <div class="flex gap-1.5">
+                          <input id="v-niss" name="niss" type="text" value="${T.escapeHtml(creds.niss)}" placeholder="Ex.: 12034567890" class="flex-1 px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-mono" />
+                          <button type="button" onclick="OrganizaPT.Views.Clients.copyInput('v-niss', 'NISS')" class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-xs hover:bg-slate-50" title="Copiar">📋</button>
+                        </div>
+                      </div>
+                      <div>
+                        <label class="block text-xs font-medium text-slate-700 mb-1">Senha de Acesso (SSD)</label>
+                        <div class="flex gap-1.5">
+                          <input id="v-ssd-pass" name="ssdPassword" type="password" value="${T.escapeHtml(creds.ssdPassword)}" placeholder="••••••••" class="flex-1 px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-mono" />
+                          <button type="button" onclick="const e=document.getElementById('v-ssd-pass'); e.type=e.type==='password'?'text':'password';" class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-xs hover:bg-slate-50" title="Ver/Ocultar">👁</button>
+                          <button type="button" onclick="OrganizaPT.Views.Clients.copyInput('v-ssd-pass', 'Senha SSD')" class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-xs hover:bg-slate-50" title="Copiar">📋</button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span class="text-[11px] text-slate-500">
+                      ${hasVaultData ? `Última atualização criptografada: ${Store.formatDateBR(client.vaultEncrypted.updatedAt)}` : 'Ainda não salvo neste cliente.'}
+                    </span>
+                    <div class="flex items-center gap-2">
+                      ${
+                        hasVaultData
+                          ? `<button type="button" onclick="OrganizaPT.Views.Clients.clearVault('${client.id}')" class="px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold">🗑 Limpar Cofre</button>`
+                          : ''
+                      }
+                      <button type="submit" class="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold shadow-xs">
+                        🔐 Salvar Credenciais Criptografadas
+                      </button>
+                    </div>
+                  </div>
+                </form>
+              `
+          }
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <!-- RGPD Automatic Term & Compliance Card -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-xs space-y-4">
+            <div class="flex items-center justify-between gap-2">
+              <h4 class="text-base font-bold text-slate-900">📄 Termo de Confidencialidade &amp; ${T.term('RGPD')}</h4>
               <span class="px-2.5 py-0.5 rounded-full text-xs font-bold ${client.rgpdSigned ? 'semaforo-verde' : 'semaforo-vermelho'}">
-                ${client.rgpdSigned ? 'Assinado' : 'Pendente'}
+                ${client.rgpdSigned ? '✓ Assinado' : '⚠ Pendente'}
               </span>
             </div>
-            <div class="flex items-center justify-between p-3 rounded-xl border border-slate-100 bg-slate-50/50">
+
+            ${
+              client.rgpdSignature
+                ? `<div class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 space-y-1">
+                    <div><strong>Assinado em:</strong> ${Store.formatDateBR(client.rgpdSignature.signedAt)} · <strong>Método:</strong> ${T.escapeHtml(client.rgpdSignature.method)}</div>
+                    <div class="font-mono"><strong>Código/Hash:</strong> ${T.escapeHtml(client.rgpdSignature.hash)}</div>
+                  </div>`
+                : `<div class="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 leading-relaxed">
+                    Gere o <strong>Termo de Confidencialidade &amp; RGPD preenchido automaticamente</strong> com o nome e NIF deste cliente e envie o link direto pelo WhatsApp para assinatura eletrónica válida em Portugal (eIDAS / opção PDF para Chave Móvel Digital).
+                  </div>`
+            }
+
+            <div class="flex flex-wrap gap-2">
+              <button type="button" onclick="OrganizaPT.RGPD.openRgpdModal('${client.id}')" class="flex-1 px-4 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold shadow-xs transition-colors">
+                📄 Gerar Link / Gerenciar Termo RGPD
+              </button>
+              <button type="button" onclick="OrganizaPT.RGPD.copyWhatsAppInvite('${client.id}')" class="px-3.5 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-semibold transition-colors">
+                💬 Enviar Link WhatsApp
+              </button>
+            </div>
+
+            <div class="flex items-center justify-between p-3 rounded-xl border border-slate-100 bg-slate-50/50 text-sm">
               <span class="text-slate-600">Status do Acesso Fiscal</span>
               <span class="px-2.5 py-0.5 rounded-full text-xs font-bold semaforo-${(Data.ACCESS_STATUS[client.accessStatus] || Data.ACCESS_STATUS.senha_pendente).semaforo}">
                 ${T.escapeHtml((Data.ACCESS_STATUS[client.accessStatus] || Data.ACCESS_STATUS.senha_pendente).label)}
               </span>
             </div>
-          </div>
 
-          <div class="pt-2">
-            <div class="text-xs font-semibold text-slate-500 uppercase mb-1.5">Observações do Cliente</div>
-            <p class="text-sm text-slate-700 bg-slate-50 p-3.5 rounded-xl border border-slate-100 whitespace-pre-line">${T.escapeHtml(client.notes || 'Sem observações cadastradas.')}</p>
-          </div>
-        </div>
-
-        <!-- Plan & Services Card -->
-        <div class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-xs space-y-4">
-          <h4 class="text-base font-bold text-slate-900">📦 Plano &amp; Serviços Contratados</h4>
-
-          <div class="p-4 rounded-xl bg-teal-50/70 border border-teal-200">
-            <div class="text-xs font-semibold text-teal-800 uppercase">Valor Mensal Acordado</div>
-            <div class="text-2xl font-extrabold text-teal-900 mt-1">${Store.formatEur(monthlyFee)} <span class="text-xs font-normal text-teal-700">(≈ ${Store.formatBrl(monthlyFee * eurRate)})</span></div>
-            <div class="text-xs text-teal-700 mt-1">
-              ${client.customMonthlyEur !== null ? 'Valor personalizado definido para este cliente' : planSrv ? `Baseado no plano: ${T.escapeHtml(planSrv.name)}` : 'Sem plano mensal vinculado'}
+            <div>
+              <div class="text-xs font-semibold text-slate-500 uppercase mb-1.5">Observações do Cliente</div>
+              <p class="text-sm text-slate-700 bg-slate-50 p-3.5 rounded-xl border border-slate-100 whitespace-pre-line">${T.escapeHtml(client.notes || 'Sem observações cadastradas.')}</p>
             </div>
           </div>
 
-          <div>
-            <div class="text-xs font-semibold text-slate-500 uppercase mb-2">Serviços Extras Vinculados</div>
-            ${
-              client.extraServices?.length
-                ? `<ul class="space-y-2">
-                    ${client.extraServices
-                      .map(
-                        (ex) => `
-                      <li class="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200 text-sm">
-                        <span class="font-medium text-slate-800">${T.escapeHtml(ex.name)}</span>
-                        <span class="font-bold text-slate-900">${Store.formatEur(ex.priceEur)}</span>
-                      </li>
-                    `
-                      )
-                      .join('')}
-                  </ul>`
-                : `<p class="text-xs text-slate-500 italic">Nenhum serviço extra vinculado. Clique em "Editar Cliente" para adicionar.</p>`
-            }
-          </div>
+          <!-- Plan & Services Card -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-xs space-y-4">
+            <h4 class="text-base font-bold text-slate-900">📦 Plano &amp; Serviços Contratados</h4>
 
-          <div class="pt-2 border-t border-slate-100">
-            <button type="button" onclick="OrganizaPT.Views.Clients.copyWhatsApp('${client.id}')" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors">
-              💬 Copiar Mensagem de WhatsApp (Solicitar Documentos do Mês)
-            </button>
+            <div class="p-4 rounded-xl bg-teal-50/70 border border-teal-200">
+              <div class="text-xs font-semibold text-teal-800 uppercase">Valor Mensal Acordado</div>
+              <div class="text-2xl font-extrabold text-teal-900 mt-1">${Store.formatEur(monthlyFee)} <span class="text-xs font-normal text-teal-700">(≈ ${Store.formatBrl(monthlyFee * eurRate)})</span></div>
+              <div class="text-xs text-teal-700 mt-1">
+                ${client.customMonthlyEur !== null ? 'Valor personalizado definido para este cliente' : planSrv ? `Baseado no plano: ${T.escapeHtml(planSrv.name)}` : 'Sem plano mensal vinculado'}
+              </div>
+            </div>
+
+            <div>
+              <div class="text-xs font-semibold text-slate-500 uppercase mb-2">Serviços Extras Vinculados</div>
+              ${
+                client.extraServices?.length
+                  ? `<ul class="space-y-2">
+                      ${client.extraServices
+                        .map(
+                          (ex) => `
+                        <li class="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200 text-sm">
+                          <span class="font-medium text-slate-800">${T.escapeHtml(ex.name)}</span>
+                          <span class="font-bold text-slate-900">${Store.formatEur(ex.priceEur)}</span>
+                        </li>
+                      `
+                        )
+                        .join('')}
+                    </ul>`
+                  : `<p class="text-xs text-slate-500 italic">Nenhum serviço extra vinculado. Clique em "Editar Cliente" para adicionar.</p>`
+              }
+            </div>
+
+            <div class="pt-2 border-t border-slate-100">
+              <button type="button" onclick="OrganizaPT.Views.Clients.copyWhatsApp('${client.id}')" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors">
+                💬 Copiar Mensagem de WhatsApp (Solicitar Documentos do Mês)
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -892,6 +1032,67 @@ window.OrganizaPT.Views.Clients = (() => {
     window.OrganizaPT.App.refreshCurrentView();
   }
 
+  // ==================== VAULT HANDLERS ====================
+  async function unlockVault(e, clientId) {
+    e.preventDefault();
+    const pinInput = document.getElementById('vault-pin-input');
+    const client = window.OrganizaPT.Store.getClientById(clientId);
+    if (!pinInput || !client) return;
+    try {
+      await window.OrganizaPT.Vault.unlockWithPin(pinInput.value, client);
+      window.OrganizaPT.App.toast('Cofre desbloqueado para esta sessão!');
+      window.OrganizaPT.App.refreshCurrentView();
+    } catch (err) {
+      alert(err.message || 'Não foi possível desbloquear o cofre.');
+    }
+  }
+
+  async function saveVault(e, clientId) {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const plain = {
+      portalCode: String(fd.get('portalCode') || '').trim(),
+      portalPassword: String(fd.get('portalPassword') || ''),
+      niss: String(fd.get('niss') || '').trim(),
+      ssdPassword: String(fd.get('ssdPassword') || '')
+    };
+    try {
+      await window.OrganizaPT.Vault.saveForClient(clientId, plain);
+      window.OrganizaPT.App.toast('Credenciais criptografadas (AES-256-GCM) e salvas com segurança!');
+      window.OrganizaPT.App.refreshCurrentView();
+    } catch (err) {
+      alert(err.message || 'Erro ao criptografar credenciais.');
+    }
+  }
+
+  function lockVault() {
+    window.OrganizaPT.Vault.lock();
+    window.OrganizaPT.App.toast('Cofre bloqueado.');
+    window.OrganizaPT.App.refreshCurrentView();
+  }
+
+  function clearVault(clientId) {
+    if (!confirm('Deseja apagar as credenciais salvas no cofre deste cliente?')) return;
+    window.OrganizaPT.Vault.clearForClient(clientId);
+    window.OrganizaPT.App.toast('Credenciais removidas do cofre.');
+    window.OrganizaPT.App.refreshCurrentView();
+  }
+
+  function copyField(value, label) {
+    if (!value) {
+      window.OrganizaPT.App.toast(`${label} está vazio.`);
+      return;
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(value).then(() => window.OrganizaPT.App.toast(`${label} copiado!`));
+    }
+  }
+
+  function copyInput(inputId, label) {
+    const el = document.getElementById(inputId);
+    if (el) copyField(el.value, label);
+  }
+
   return {
     render,
     selectClient,
@@ -904,6 +1105,12 @@ window.OrganizaPT.Views.Clients = (() => {
     saveQuickRevenue,
     openClientModal,
     confirmDeleteClient,
-    copyWhatsApp
+    copyWhatsApp,
+    unlockVault,
+    saveVault,
+    lockVault,
+    clearVault,
+    copyField,
+    copyInput
   };
 })();

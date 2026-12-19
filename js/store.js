@@ -546,6 +546,53 @@ window.OrganizaPT.Store = (() => {
     return client;
   }
 
+  // --- Assistant Profile, Encrypted Vault & RGPD Signature ---
+  function getAssistantProfile() {
+    if (!state.settings.assistantProfile) {
+      state.settings.assistantProfile = {
+        name: state.settings.assistantName || 'Assistente Financeiro PT',
+        document: '',
+        email: '',
+        whatsapp: ''
+      };
+    }
+    return state.settings.assistantProfile;
+  }
+
+  function saveAssistantProfile(profile) {
+    state.settings.assistantProfile = {
+      ...getAssistantProfile(),
+      name: (profile.name || '').trim(),
+      document: (profile.document || '').trim(),
+      email: (profile.email || '').trim(),
+      whatsapp: (profile.whatsapp || '').trim()
+    };
+    state.settings.assistantName = state.settings.assistantProfile.name || 'Assistente Financeiro PT';
+    saveState();
+    return state.settings.assistantProfile;
+  }
+
+  function updateClientVault(clientId, vaultEncrypted) {
+    const client = getClientById(clientId);
+    if (!client) return null;
+    client.vaultEncrypted = vaultEncrypted;
+    saveState();
+    return client;
+  }
+
+  function recordRgpdSignature(clientId, { hash, signedAt, method }) {
+    const client = getClientById(clientId);
+    if (!client) return null;
+    client.rgpdSigned = true;
+    client.rgpdSignature = {
+      hash: (hash || '').trim(),
+      signedAt: signedAt || new Date().toISOString().slice(0, 10),
+      method: method || 'Link Eletrônico (eIDAS)'
+    };
+    saveState();
+    return client;
+  }
+
   return {
     getState,
     subscribe,
@@ -557,6 +604,8 @@ window.OrganizaPT.Store = (() => {
     getAiConfig,
     saveAiConfig,
     clearAiApiKey,
+    getAssistantProfile,
+    saveAssistantProfile,
     getServices,
     getServiceById,
     addService,
@@ -569,6 +618,8 @@ window.OrganizaPT.Store = (() => {
     updateClient,
     updateClientFiscalProfile,
     saveClientAiPlan,
+    updateClientVault,
+    recordRgpdSignature,
     deleteClient,
     toggleChecklistStep,
     resetClientChecklist,
