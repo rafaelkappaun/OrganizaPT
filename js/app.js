@@ -30,6 +30,9 @@ window.OrganizaPT.App = (() => {
     setupSidebarEurRate();
     setupModalBackdrop();
     navigate('dashboard');
+    if (window.OrganizaPT.Auth?.init) {
+      window.OrganizaPT.Auth.init();
+    }
   }
 
   function setupNavigation() {

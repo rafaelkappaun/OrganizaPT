@@ -51,13 +51,39 @@ window.OrganizaPT.Store = (() => {
     }
   }
 
-  function saveState() {
+  function saveState(skipCloudSync = false) {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch (e) {
       console.error('Erro ao salvar no localStorage:', e);
     }
+    if (!skipCloudSync && window.OrganizaPT.Auth?.scheduleSyncToCloud) {
+      window.OrganizaPT.Auth.scheduleSyncToCloud(state);
+    }
     listeners.forEach((fn) => fn(state));
+  }
+
+  function replaceStateFromCloud(cloudPayload) {
+    if (!cloudPayload || !Array.isArray(cloudPayload.clients) || !Array.isArray(cloudPayload.services)) {
+      return;
+    }
+    const { DEFAULT_IRS_CAPS, createDefaultFiscalProfile } = window.OrganizaPT.Data;
+    cloudPayload.settings = cloudPayload.settings || { eurToBrl: 6.20 };
+    if (!cloudPayload.settings.irsCaps) {
+      cloudPayload.settings.irsCaps = JSON.parse(JSON.stringify(DEFAULT_IRS_CAPS));
+    }
+    cloudPayload.clients.forEach((c) => {
+      if (!c.fiscalProfile) {
+        c.fiscalProfile = createDefaultFiscalProfile({
+          grossAnnualIncomeEur: Number(c.annualRevenueEur || 0)
+        });
+      }
+    });
+    state = cloudPayload;
+    saveState(true);
+    if (window.OrganizaPT.App?.syncEurInputs) {
+      window.OrganizaPT.App.syncEurInputs();
+    }
   }
 
   function subscribe(fn) {
@@ -762,6 +788,7 @@ window.OrganizaPT.Store = (() => {
 
   return {
     getState,
+    replaceStateFromCloud,
     subscribe,
     getEurRate,
     setEurRate,
