@@ -123,6 +123,40 @@ window.OrganizaPT.RGPD = (() => {
           </div>
         </div>
 
+        <!-- Signed PDF Attachment -->
+        <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div class="text-xs font-bold text-slate-800 uppercase">📎 PDF Assinado do Cliente</div>
+            ${
+              client.rgpdPdf
+                ? `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-bold">✓ PDF Anexado</span>`
+                : `<span class="text-[11px] text-slate-500">Nenhum PDF anexado ainda</span>`
+            }
+          </div>
+          ${
+            client.rgpdPdf
+              ? `<div class="p-3 rounded-xl bg-white border border-emerald-200 flex flex-wrap items-center justify-between gap-2">
+                  <div class="text-xs">
+                    <div class="font-bold text-slate-900">📄 ${T.escapeHtml(client.rgpdPdf.fileName)}</div>
+                    <div class="text-[11px] text-slate-500">Salvo em ${Store.formatDateBR(client.rgpdPdf.uploadedAt)}</div>
+                  </div>
+                  <div class="flex items-center gap-1.5">
+                    <button type="button" onclick="OrganizaPT.RGPD.downloadSignedPdf('${client.id}')" class="px-3 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold">
+                      ⬇ Baixar / Ver PDF
+                    </button>
+                    <button type="button" onclick="OrganizaPT.RGPD.removeSignedPdf('${client.id}')" class="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold">
+                      Remover
+                    </button>
+                  </div>
+                </div>`
+              : ''
+          }
+          <div>
+            <label class="block text-xs text-slate-600 mb-1">Anexar PDF assinado (pelo link, Chave Móvel Digital ou manual — máx. 2 MB):</label>
+            <input id="rgpd-pdf-upload" type="file" accept="application/pdf,image/*" class="block w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-teal-100 file:text-teal-800 hover:file:bg-teal-200" />
+          </div>
+        </div>
+
         <!-- Record Returned Verification Code -->
         <form id="rgpd-verify-form" class="p-4 rounded-xl bg-white border border-slate-200 space-y-3">
           <div class="text-xs font-bold text-slate-800 uppercase">✅ Registrar Assinatura Recebida do Cliente</div>
@@ -177,6 +211,42 @@ window.OrganizaPT.RGPD = (() => {
       window.OrganizaPT.App.toast('Termo RGPD registrado como Assinado!');
       window.OrganizaPT.App.refreshCurrentView();
     });
+
+    document.getElementById('rgpd-pdf-upload')?.addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      if (file.size > 2 * 1024 * 1024) {
+        alert('O arquivo excede 2 MB. Por favor, compacte o PDF ou salve uma versão menor para armazenar localmente.');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        Store.saveRgpdPdf(clientId, { fileName: file.name, dataUrl: reader.result });
+        window.OrganizaPT.App.toast('PDF assinado salvo no cadastro do cliente!');
+        openRgpdModal(clientId);
+        window.OrganizaPT.App.refreshCurrentView();
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function downloadSignedPdf(clientId) {
+    const client = window.OrganizaPT.Store.getClientById(clientId);
+    if (!client || !client.rgpdPdf?.dataUrl) return;
+    const a = document.createElement('a');
+    a.href = client.rgpdPdf.dataUrl;
+    a.download = client.rgpdPdf.fileName || `Termo_RGPD_${client.nif}.pdf`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  }
+
+  function removeSignedPdf(clientId) {
+    if (!confirm('Deseja remover o PDF anexado deste cliente?')) return;
+    window.OrganizaPT.Store.removeRgpdPdf(clientId);
+    window.OrganizaPT.App.toast('PDF removido.');
+    openRgpdModal(clientId);
+    window.OrganizaPT.App.refreshCurrentView();
   }
 
   function copyText(text, successMsg) {
@@ -223,6 +293,8 @@ window.OrganizaPT.RGPD = (() => {
     openRgpdModal,
     getSignatureUrl,
     copyLink,
-    copyWhatsAppInvite
+    copyWhatsAppInvite,
+    downloadSignedPdf,
+    removeSignedPdf
   };
 })();

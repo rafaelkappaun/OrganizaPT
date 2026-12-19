@@ -173,7 +173,10 @@ window.OrganizaPT.Views.Clients = (() => {
           <button type="button" onclick="OrganizaPT.Views.Clients.selectClient('${client.id}')" class="flex-1 px-3 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold transition-colors text-center">
             Abrir Passo a Passo
           </button>
-          <button type="button" onclick="OrganizaPT.Views.Clients.copyWhatsApp('${client.id}')" title="Copiar mensagem de WhatsApp pedindo documentos pendentes" class="px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-semibold transition-colors flex items-center gap-1">
+          <button type="button" onclick="OrganizaPT.RGPD.openRgpdModal('${client.id}')" title="Gerar link do Termo de Confidencialidade RGPD ou ver PDF assinado" class="px-2.5 py-2 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 text-xs font-semibold transition-colors flex items-center gap-1">
+            <span>📄</span> RGPD
+          </button>
+          <button type="button" onclick="OrganizaPT.Views.Clients.copyWhatsApp('${client.id}')" title="Copiar mensagem de WhatsApp pedindo documentos pendentes" class="px-2.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-semibold transition-colors flex items-center gap-1">
             <span>💬</span> Docs
           </button>
           <button type="button" onclick="OrganizaPT.Views.Clients.openClientModal('${client.id}')" title="Editar cliente" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 transition-colors">
@@ -205,6 +208,9 @@ window.OrganizaPT.Views.Clients = (() => {
             ← Voltar para Clientes
           </button>
           <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="OrganizaPT.RGPD.openRgpdModal('${client.id}')" class="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold shadow-xs transition-colors flex items-center gap-1.5">
+              <span>📄</span> Termo RGPD / Link &amp; PDF
+            </button>
             <button type="button" onclick="OrganizaPT.Views.Clients.copyWhatsApp('${client.id}')" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-xs transition-colors flex items-center gap-1.5">
               <span>💬</span> Copiar WhatsApp (Pedir Docs)
             </button>
@@ -612,9 +618,20 @@ window.OrganizaPT.Views.Clients = (() => {
                   </div>`
             }
 
+            ${
+              client.rgpdPdf
+                ? `<div class="p-3 rounded-xl bg-teal-50 border border-teal-200 flex items-center justify-between gap-2 text-xs">
+                    <span class="font-semibold text-teal-900 truncate">📎 ${T.escapeHtml(client.rgpdPdf.fileName)}</span>
+                    <button type="button" onclick="OrganizaPT.RGPD.downloadSignedPdf('${client.id}')" class="px-2.5 py-1 rounded-lg bg-teal-700 hover:bg-teal-800 text-white font-semibold shrink-0">
+                      ⬇ Baixar PDF
+                    </button>
+                  </div>`
+                : ''
+            }
+
             <div class="flex flex-wrap gap-2">
               <button type="button" onclick="OrganizaPT.RGPD.openRgpdModal('${client.id}')" class="flex-1 px-4 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold shadow-xs transition-colors">
-                📄 Gerar Link / Gerenciar Termo RGPD
+                📄 Gerar Link / Anexar PDF RGPD
               </button>
               <button type="button" onclick="OrganizaPT.RGPD.copyWhatsAppInvite('${client.id}')" class="px-3.5 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-semibold transition-colors">
                 💬 Enviar Link WhatsApp
@@ -794,10 +811,19 @@ window.OrganizaPT.Views.Clients = (() => {
 
         <!-- Security Status -->
         <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
-          <div class="text-xs font-bold text-slate-800 uppercase tracking-wide">Status de Segurança (Sem senhas em texto puro)</div>
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="text-xs font-bold text-slate-800 uppercase tracking-wide">Status de Segurança (Cofre Criptografado &amp; RGPD)</div>
+            ${
+              isEdit
+                ? `<button type="button" onclick="OrganizaPT.RGPD.openRgpdModal('${client.id}')" class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-[11px] font-semibold">
+                    📄 Enviar Link Termo RGPD / Anexar PDF
+                  </button>`
+                : `<span class="text-[11px] text-slate-500">Salve o cliente para gerar o link do Termo RGPD</span>`
+            }
+          </div>
           <label class="flex items-center gap-2.5 cursor-pointer text-xs sm:text-sm text-slate-700">
             <input name="rgpdSigned" type="checkbox" class="w-4 h-4 rounded accent-teal-600" ${client?.rgpdSigned ? 'checked' : ''} />
-            <span>Termo de Confidencialidade / ${T.term('RGPD')} assinado</span>
+            <span>Termo de Confidencialidade / ${T.term('RGPD')} assinado ${client?.rgpdPdf ? '(PDF anexado ✓)' : ''}</span>
           </label>
           <div>
             <label class="block text-xs font-semibold text-slate-700 mb-1">Status do Acesso (${T.term('Portal das Finanças')})</label>

@@ -585,10 +585,32 @@ window.OrganizaPT.Store = (() => {
     if (!client) return null;
     client.rgpdSigned = true;
     client.rgpdSignature = {
+      ...(client.rgpdSignature || {}),
       hash: (hash || '').trim(),
       signedAt: signedAt || new Date().toISOString().slice(0, 10),
       method: method || 'Link Eletrônico (eIDAS)'
     };
+    saveState();
+    return client;
+  }
+
+  function saveRgpdPdf(clientId, { fileName, dataUrl }) {
+    const client = getClientById(clientId);
+    if (!client) return null;
+    client.rgpdSigned = true;
+    client.rgpdPdf = {
+      fileName: fileName || `Termo_RGPD_${client.nif}.pdf`,
+      dataUrl,
+      uploadedAt: new Date().toISOString().slice(0, 10)
+    };
+    saveState();
+    return client;
+  }
+
+  function removeRgpdPdf(clientId) {
+    const client = getClientById(clientId);
+    if (!client) return null;
+    client.rgpdPdf = null;
     saveState();
     return client;
   }
@@ -620,6 +642,8 @@ window.OrganizaPT.Store = (() => {
     saveClientAiPlan,
     updateClientVault,
     recordRgpdSignature,
+    saveRgpdPdf,
+    removeRgpdPdf,
     deleteClient,
     toggleChecklistStep,
     resetClientChecklist,
