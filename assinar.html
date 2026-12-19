@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Assinatura Digital — Termo de Confidencialidade &amp; RGPD (OrganizaPT)</title>
+  <title>Contrato de Serviços &amp; Termo RGPD — Assinatura Digital (OrganizaPT)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <style>
@@ -11,7 +11,7 @@
     #sig-canvas { touch-action: none; }
     @media print {
       .no-print { display: none !important; }
-      body { background: #ffffff !important; }
+      body { background: #ffffff !important; padding: 0 !important; }
       .print-flat { box-shadow: none !important; border: none !important; padding: 0 !important; }
     }
   </style>
@@ -24,44 +24,44 @@
       <div class="flex items-center gap-3">
         <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-teal-500 to-emerald-600 flex items-center justify-center font-extrabold text-sm">PT</div>
         <div>
-          <div class="font-bold text-sm sm:text-base">OrganizaPT — Assinatura Eletrónica</div>
-          <div class="text-[11px] text-slate-300">Termo de Confidencialidade &amp; Consentimento RGPD (Portugal)</div>
+          <div class="font-bold text-sm sm:text-base">OrganizaPT — Contrato &amp; Termo RGPD</div>
+          <div class="text-[11px] text-slate-300">Prestação de Serviços de Apoio Administrativo (Sem Fidelização)</div>
         </div>
       </div>
       <span class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 text-[11px] font-semibold border border-emerald-400/30">
-        ⚖️ Regulamento eIDAS / RGPD
+        ⚖️ eIDAS · RGPD (UE 2016/679)
       </span>
     </header>
 
-    <!-- Error Container (if link is broken) -->
+    <!-- Error Container -->
     <div id="error-box" class="hidden bg-white rounded-2xl border border-rose-200 p-8 text-center shadow-sm">
       <div class="text-3xl mb-2">⚠️</div>
-      <h1 class="text-lg font-bold text-slate-900">Link de assinatura inválido ou incompleto</h1>
+      <h1 class="text-lg font-bold text-slate-900">Link de contrato inválido ou incompleto</h1>
       <p class="text-sm text-slate-600 mt-1">Solicite ao seu assistente um novo link gerado pelo OrganizaPT.</p>
     </div>
 
-    <!-- Main Document Card -->
+    <!-- Main Contract & RGPD Document -->
     <main id="doc-container" class="hidden bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-8 print-flat space-y-6">
       <!-- Document Title -->
       <div class="border-b border-slate-200 pb-4 text-center">
-        <div class="text-[11px] font-bold uppercase tracking-widest text-teal-700">República Portuguesa · Regulamento (UE) 2016/679 (RGPD)</div>
-        <h1 class="text-lg sm:text-xl font-extrabold text-slate-900 mt-1">
-          TERMO DE CONFIDENCIALIDADE, SIGILO E CONSENTIMENTO PARA TRATAMENTO DE DADOS FISCAIS
+        <div class="text-[11px] font-bold uppercase tracking-widest text-teal-700">República Portuguesa · Regulamento (UE) 2016/679 (RGPD) · Regulamento eIDAS</div>
+        <h1 class="text-base sm:text-xl font-extrabold text-slate-900 mt-1">
+          CONTRATO DE PRESTAÇÃO DE SERVIÇOS DE APOIO ADMINISTRATIVO, CONFIDENCIALIDADE E CONSENTIMENTO RGPD
         </h1>
-        <p class="text-xs text-slate-500 mt-1">Emitido em <span id="doc-issued-at">—</span></p>
+        <p class="text-xs text-slate-500 mt-1">Emitido em <span id="doc-issued-at">—</span> · Sem período de fidelização (encerramento livre a qualquer tempo)</p>
       </div>
 
-      <!-- Parties Box -->
+      <!-- Parties Identification -->
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs bg-slate-50 p-4 rounded-xl border border-slate-200">
         <div class="space-y-1">
-          <div class="font-bold text-slate-900 uppercase text-[11px] text-teal-800">1. Titular dos Dados (Cliente)</div>
+          <div class="font-bold uppercase text-[11px] text-teal-800">1. Primeiro Outorgante (Cliente / Titular dos Dados)</div>
           <div><strong>Nome:</strong> <span id="c-name">—</span></div>
           <div><strong>NIF:</strong> <span id="c-nif" class="font-mono font-bold">—</span></div>
           <div><strong>E-mail:</strong> <span id="c-email">—</span></div>
-          <div><strong>Perfil:</strong> <span id="c-type">—</span></div>
+          <div><strong>Perfil Fiscal:</strong> <span id="c-type">—</span></div>
         </div>
         <div class="space-y-1">
-          <div class="font-bold text-slate-900 uppercase text-[11px] text-teal-800">2. Prestador de Apoio Administrativo</div>
+          <div class="font-bold uppercase text-[11px] text-teal-800">2. Segundo Outorgante (Prestador de Apoio Administrativo)</div>
           <div><strong>Nome:</strong> <span id="a-name">—</span></div>
           <div><strong>Documento (CPF/NIF):</strong> <span id="a-doc">—</span></div>
           <div><strong>E-mail:</strong> <span id="a-email">—</span></div>
@@ -69,26 +69,71 @@
         </div>
       </div>
 
+      <!-- Plan Summary Banner -->
+      <div class="p-4 rounded-xl bg-teal-50 border border-teal-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div>
+          <div class="text-[11px] font-bold uppercase text-teal-800">Plano / Modalidade Contratada</div>
+          <div id="plan-title" class="text-sm sm:text-base font-extrabold text-slate-900">—</div>
+        </div>
+        <div class="sm:text-right">
+          <div class="text-[11px] font-bold uppercase text-teal-800">Valor Acordado</div>
+          <div id="plan-billing" class="text-sm sm:text-base font-extrabold text-teal-900">—</div>
+        </div>
+      </div>
+
       <!-- Clauses -->
-      <article id="term-text" class="space-y-3.5 text-xs sm:text-sm text-slate-700 leading-relaxed">
+      <article id="term-text" class="space-y-4 text-xs sm:text-sm text-slate-700 leading-relaxed">
         <p>
-          <strong>CLÁUSULA 1.ª — OBJETO E ÂMBITO DE ATUAÇÃO:</strong> O presente Termo regula a prestação de serviços de <strong>apoio administrativo, organização documental e acompanhamento de prazos fiscais em Portugal</strong> (nomeadamente conferência do portal e-Fatura, organização de Recibos Verdes, acompanhamento de calendário do IRS e Segurança Social Direta). O Cliente declara estar plenamente ciente de que o Prestador atua exclusivamente como <strong>assistente administrativo e financeiro</strong>, <strong>não atuando nem assinando na qualidade de Contabilista Certificado inscrito na Ordem dos Contabilistas Certificados (OCC)</strong>, nem substituindo parecer jurídico ou contabilístico oficial quando legalmente exigido.
+          <strong>CLÁUSULA 1.ª — OBJETO E NATUREZA EXCLUSIVAMENTE ADMINISTRATIVA (NÃO-OCC):</strong> Pelo presente contrato, o Segundo Outorgante (Prestador) compromete-se a prestar ao Primeiro Outorgante (Cliente) serviços de <strong>apoio administrativo, organização documental e acompanhamento preventivo de prazos fiscais em Portugal</strong>, sem subordinação jurídica nem vínculo laboral. O Cliente declara estar plenamente ciente e de acordo que o Prestador atua exclusivamente como <strong>assistente administrativo e financeiro</strong>, <strong>não exercendo funções nem assinando na qualidade de Contabilista Certificado inscrito na Ordem dos Contabilistas Certificados (OCC)</strong>, nem prestando patrocínio jurídico ou assessoria fiscal reservada por lei.
         </p>
+
+        <!-- Clause 2: Airtight Plan-Specific Scope -->
+        <div class="space-y-3">
+          <p>
+            <strong>CLÁUSULA 2.ª — ESCOPO EXATO DO PLANO CONTRATADO E EXCLUSÕES EXPRESSAS:</strong> Para total clareza entre as partes e sem margem para interpretações extensivas, os serviços contratados limitam-se estritamente ao plano <strong id="clause-plan-name">—</strong> (<span id="clause-plan-billing">—</span>):
+          </p>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+            <div class="p-3.5 rounded-xl bg-emerald-50/60 border border-emerald-200 space-y-1.5">
+              <div class="font-bold text-emerald-900">2.1. O que ESTÁ expressamente incluído:</div>
+              <ul id="scope-included-list" class="list-disc list-inside space-y-1 text-slate-800"></ul>
+            </div>
+            <div class="p-3.5 rounded-xl bg-rose-50/60 border border-rose-200 space-y-1.5">
+              <div class="font-bold text-rose-900">2.2. O que NÃO está incluído neste plano:</div>
+              <ul id="scope-excluded-list" class="list-disc list-inside space-y-1 text-slate-800"></ul>
+            </div>
+          </div>
+
+          <p>
+            <strong>2.3. Serviços Adicionais:</strong> Qualquer tarefa, anexo, declaração ou pedido que não conste expressamente no ponto 2.1 acima <strong>não está abrangido pelo valor acordado</strong> e só será executado mediante solicitação do Cliente e aprovação prévia de orçamento complementar por escrito (WhatsApp ou e-mail).
+          </p>
+        </div>
+
         <p>
-          <strong>CLÁUSULA 2.ª — SIGILO E CONFIDENCIALIDADE:</strong> O Prestador obriga-se a manter absoluto sigilo sobre todos os documentos, faturas, rendimentos, dados bancários (IBAN), NIF, NISS e quaisquer credenciais de acesso (preferencialmente via <em>Subutilizador</em> no Portal das Finanças) que lhe sejam confiados, comprometendo-se a não os divulgar, ceder ou utilizar para qualquer finalidade alheia ao apoio contratado pelo Cliente.
+          <strong>CLÁUSULA 3.ª — PREÇO, PAGAMENTO E SUSPENSÃO:</strong> Pelos serviços do plano contratado, o Cliente pagará o valor indicado no quadro acima (<strong id="clause3-billing">—</strong>), além de eventuais serviços extras aprovados à parte. O não pagamento na data acordada confere ao Prestador o direito de suspender temporariamente a prestação do apoio administrativo até regularização, não assumindo responsabilidade por eventuais prazos fiscais que vençam durante o período de suspensão.
         </p>
+
         <p>
-          <strong>CLÁUSULA 3.ª — CONSENTIMENTO RGPD (REGULAMENTO UE 2016/679):</strong> Nos termos do Regulamento Geral sobre a Proteção de Dados (RGPD), o Cliente autoriza expressamente o tratamento dos seus dados pessoais e fiscais estritamente necessários à organização das suas obrigações em Portugal. O Cliente pode, a qualquer momento, solicitar acesso, retificação, revogação deste consentimento ou eliminação definitiva dos seus dados e credenciais, bem como alterar a sua senha no Portal das Finanças ou revogar o Subutilizador.
+          <strong>CLÁUSULA 4.ª — DURAÇÃO E RESCISÃO LIVRE A QUALQUER TEMPO (SEM FIDELIZAÇÃO):</strong> O presente contrato vigora por prazo indeterminado (nos planos mensais) ou até a conclusão do serviço (nos serviços pontuais), <strong>sem qualquer período mínimo de fidelização</strong>. <strong>Qualquer uma das partes pode encerrar este contrato a qualquer tempo, sem multa, penalidade ou necessidade de justificação</strong>, bastando comunicação simples por escrito (WhatsApp ou e-mail). Em caso de encerramento, permanecem devidos apenas os serviços já executados ou o mês de acompanhamento já iniciado; o Prestador compromete-se a eliminar definitivamente eventuais credenciais armazenadas e o Cliente compromete-se a revogar o acesso de <em>Subutilizador</em> ou alterar as suas senhas.
         </p>
+
         <p>
-          <strong>CLÁUSULA 4.ª — RESPONSABILIDADE E VALIDADE ELETRÓNICA:</strong> As submissões fiscais oficiais dependem sempre da veracidade das informações fornecidas pelo Cliente. As partes reconhecem a validade jurídica da assinatura eletrónica do presente Termo nos termos do <strong>Regulamento (UE) n.º 910/2014 (eIDAS)</strong> e do <strong>Decreto-Lei n.º 12/2021</strong>, podendo ainda, caso desejem, optar pela assinatura qualificada com Chave Móvel Digital (CMD).
+          <strong>CLÁUSULA 5.ª — RESPONSABILIDADES DO CLIENTE E PAGAMENTO DE IMPOSTOS:</strong> É da exclusiva responsabilidade do Cliente: (a) a veracidade, exatidão e completude de todas as faturas, recibos, rendimentos (em Portugal ou no estrangeiro) e documentos fornecidos; (b) o envio atempado das informações solicitadas pelo Prestador; e (c) o pagamento direto de todos os impostos, taxas e contribuições (IRS, IVA, Segurança Social) ao Estado Português. O Prestador não responde por coimas, juros ou liquidações decorrentes de atraso, omissão ou inexatidão nos dados prestados pelo Cliente.
+        </p>
+
+        <p>
+          <strong>CLÁUSULA 6.ª — SIGILO, CONFIDENCIALIDADE E CONSENTIMENTO RGPD (REGULAMENTO UE 2016/679):</strong> O Prestador obriga-se a manter absoluto sigilo sobre todos os documentos, dados pessoais, NIF, NISS, IBAN, faturas e credenciais de acesso (recomendando-se preferencialmente a criação de <em>Subutilizador</em> no Portal das Finanças), utilizando-os exclusivamente para a execução deste contrato. Nos termos do RGPD, o Cliente consente expressamente no tratamento dos seus dados para os fins da Cláusula 2.ª, podendo a qualquer momento exercer os direitos de acesso, retificação, revogação do consentimento e eliminação dos dados.
+        </p>
+
+        <p>
+          <strong>CLÁUSULA 7.ª — VALIDADE JURÍDICA DA ASSINATURA ELETRÓNICA:</strong> As partes reconhecem expressamente a validade e eficácia probatória da assinatura eletrónica do presente Contrato e Termo de Consentimento, nos termos do <strong>Regulamento (UE) n.º 910/2014 (eIDAS)</strong> e do <strong>Decreto-Lei n.º 12/2021</strong>, podendo ainda o Cliente, caso prefira assinatura eletrónica qualificada, guardar este documento em PDF e assiná-lo através da <strong>Chave Móvel Digital (CMD)</strong>.
         </p>
       </article>
 
-      <!-- Signature Interactive Area (Before Signing) -->
+      <!-- Signature Interactive Area -->
       <section id="sign-section" class="no-print border-t border-slate-200 pt-5 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <h2 class="text-sm font-bold text-slate-900">✍️ Assine abaixo (dedo no celular ou mouse no computador)</h2>
+          <h2 class="text-sm font-bold text-slate-900">✍️ Assinatura do Cliente (dedo no celular ou mouse no computador)</h2>
           <button type="button" id="clear-sig-btn" class="text-xs font-semibold text-slate-600 hover:text-rose-600 underline">Limpar assinatura</button>
         </div>
 
@@ -99,13 +144,13 @@
         <label class="flex items-start gap-2.5 cursor-pointer text-xs sm:text-sm text-slate-700 bg-teal-50/60 p-3.5 rounded-xl border border-teal-200">
           <input id="agree-checkbox" type="checkbox" class="w-4 h-4 mt-0.5 accent-teal-600 shrink-0" />
           <span>
-            Li e concordo integralmente com o <strong>Termo de Confidencialidade e Consentimento RGPD</strong> acima, confirmando minha identidade (<strong id="agree-nif-label">NIF</strong>) e ciente do caráter administrativo do apoio prestado.
+            Li e concordo integralmente com o <strong>Contrato de Prestação de Serviços (incluindo o escopo exato e exclusões do plano contratado, encerramento livre sem fidelização)</strong> e com o <strong>Termo de Confidencialidade &amp; Consentimento RGPD</strong> acima (<strong id="agree-nif-label">NIF</strong>).
           </span>
         </label>
 
         <div class="flex flex-col sm:flex-row gap-2.5">
           <button type="button" id="submit-sign-btn" class="flex-1 py-3 px-5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-sm shadow-sm transition-colors">
-            ✓ Assinar Eletronicamente e Gerar Comprovativo
+            ✓ Assinar Contrato &amp; Termo RGPD
           </button>
           <button type="button" onclick="window.print()" class="py-3 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs sm:text-sm transition-colors">
             🖨 Salvar PDF p/ Chave Móvel Digital (CMD)
@@ -113,12 +158,12 @@
         </div>
       </section>
 
-      <!-- Signed Certificate Area (Visible After Signing & in Print) -->
+      <!-- Signed Certificate Area -->
       <section id="signed-certificate" class="hidden border-t-2 border-emerald-200 pt-5 space-y-4">
         <div class="p-4 sm:p-5 rounded-2xl bg-emerald-50 border border-emerald-200 space-y-3">
           <div class="flex items-center justify-between flex-wrap gap-2">
             <div class="text-sm font-extrabold text-emerald-900 flex items-center gap-2">
-              <span>✅</span> DOCUMENTO ASSINADO ELETRONICAMENTE
+              <span>✅</span> CONTRATO &amp; TERMO RGPD ASSINADOS ELETRONICAMENTE
             </div>
             <span id="cert-code" class="px-2.5 py-1 rounded-lg bg-white border border-emerald-300 font-mono text-xs font-bold text-emerald-900">OPT-—</span>
           </div>
@@ -126,7 +171,7 @@
           <div class="bg-white rounded-xl border border-emerald-200 p-3 flex flex-col items-center">
             <img id="signed-img" alt="Assinatura do Cliente" class="max-h-28 object-contain" />
             <div class="w-64 border-t border-slate-300 mt-2 pt-1 text-center text-xs font-bold text-slate-800" id="signed-name-line">—</div>
-            <div class="text-[11px] text-slate-500">NIF <span id="signed-nif-line">—</span></div>
+            <div class="text-[11px] text-slate-500">NIF <span id="signed-nif-line">—</span> · Plano: <span id="signed-plan-line">—</span></div>
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] text-emerald-900 font-mono bg-white/70 p-3 rounded-xl border border-emerald-200">
@@ -184,12 +229,12 @@
 
       document.getElementById('doc-container').classList.remove('hidden');
 
-      // Populate fields
       const fmtDate = (iso) => {
         if (!iso) return new Date().toLocaleDateString('pt-PT');
         const [y, m, d] = iso.split('-');
         return d ? `${d}/${m}/${y}` : iso;
       };
+
       document.getElementById('doc-issued-at').textContent = fmtDate(data.issuedAt);
       document.getElementById('c-name').textContent = data.client?.name || '—';
       document.getElementById('c-nif').textContent = data.client?.nif || '—';
@@ -201,6 +246,34 @@
       document.getElementById('a-doc').textContent = data.assistant?.document || '—';
       document.getElementById('a-email').textContent = data.assistant?.email || '—';
       document.getElementById('a-wa').textContent = data.assistant?.whatsapp || '—';
+
+      // Populate Plan-Specific Contract Details (with graceful fallback for v1 links)
+      const contract = data.contract || {
+        planTitle: 'Apoio Administrativo / Organização Fiscal',
+        billingLabel: 'Conforme orçamento aprovado',
+        included: ['Apoio administrativo e organização documental conforme acordado por escrito.'],
+        excluded: ['Serviços não contratados expressamente e funções reservadas a Contabilista Certificado (OCC).']
+      };
+
+      document.getElementById('plan-title').textContent = contract.planTitle;
+      document.getElementById('plan-billing').textContent = contract.billingLabel;
+      document.getElementById('clause-plan-name').textContent = contract.planTitle;
+      document.getElementById('clause-plan-billing').textContent = contract.billingLabel;
+      document.getElementById('clause3-billing').textContent = contract.billingLabel;
+
+      const incList = document.getElementById('scope-included-list');
+      (contract.included || []).forEach((item) => {
+        const li = document.createElement('li');
+        li.textContent = item;
+        incList.appendChild(li);
+      });
+
+      const excList = document.getElementById('scope-excluded-list');
+      (contract.excluded || []).forEach((item) => {
+        const li = document.createElement('li');
+        li.textContent = item;
+        excList.appendChild(li);
+      });
 
       // Setup Canvas Signature Pad
       const canvas = document.getElementById('sig-canvas');
@@ -264,7 +337,7 @@
       document.getElementById('submit-sign-btn').addEventListener('click', async () => {
         const agreed = document.getElementById('agree-checkbox').checked;
         if (!agreed) {
-          alert('Por favor, marque a caixa confirmando que leu e concorda com o Termo de Confidencialidade e RGPD.');
+          alert('Por favor, marque a caixa confirmando que leu e concorda com o Contrato e Termo RGPD.');
           return;
         }
         if (!hasDrawn) {
@@ -275,12 +348,13 @@
         const timestamp = new Date().toISOString();
         const sigDataUrl = canvas.toDataURL('image/png');
         const fullText = document.getElementById('term-text').innerText;
-        const hashHex = await sha256Hex(`${data.client?.name}|${data.client?.nif}|${timestamp}|${fullText}`);
+        const hashHex = await sha256Hex(`${data.client?.name}|${data.client?.nif}|${contract.planTitle}|${timestamp}|${fullText}`);
         const shortCode = `OPT-${hashHex.slice(0, 12).toUpperCase()}`;
 
         document.getElementById('signed-img').src = sigDataUrl;
         document.getElementById('signed-name-line').textContent = data.client?.name || '';
         document.getElementById('signed-nif-line').textContent = data.client?.nif || '';
+        document.getElementById('signed-plan-line').textContent = contract.planTitle;
         document.getElementById('cert-code').textContent = shortCode;
         document.getElementById('cert-ts').textContent = timestamp;
         document.getElementById('cert-sha').textContent = hashHex;
@@ -288,13 +362,13 @@
         document.getElementById('sign-section').classList.add('hidden');
         document.getElementById('signed-certificate').classList.remove('hidden');
 
-        // Configure WhatsApp confirmation button
         document.getElementById('send-wa-btn').addEventListener('click', () => {
           const msg = [
-            `Olá! Acabei de assinar eletronicamente o *Termo de Confidencialidade & RGPD* do OrganizaPT. ✅`,
+            `Olá! Acabei de assinar eletronicamente o *Contrato de Prestação de Serviços + Termo de Confidencialidade & RGPD* do OrganizaPT. ✅`,
             ``,
             `👤 Cliente: ${data.client?.name || ''}`,
             `🆔 NIF: ${data.client?.nif || ''}`,
+            `📦 Plano: ${contract.planTitle} (${contract.billingLabel})`,
             `🔐 Código de Verificação: *${shortCode}*`,
             `🕒 Data/Hora (UTC): ${timestamp}`,
             ``,
