@@ -1,0 +1,909 @@
+window.OrganizaPT = window.OrganizaPT || {};
+window.OrganizaPT.Views = window.OrganizaPT.Views || {};
+
+window.OrganizaPT.Views.Clients = (() => {
+  let selectedClientId = null;
+  let activeTab = 'checklist'; // 'checklist' | 'profile' | 'payments'
+  let searchQuery = '';
+  let typeFilter = 'all';
+  let expandedTutorials = new Set();
+
+  function render(container, paramClientId) {
+    if (paramClientId) {
+      selectedClientId = paramClientId;
+      activeTab = 'checklist';
+    }
+
+    const Store = window.OrganizaPT.Store;
+    if (selectedClientId && !Store.getClientById(selectedClientId)) {
+      selectedClientId = null;
+    }
+
+    if (selectedClientId) {
+      renderClientDetail(container, Store.getClientById(selectedClientId));
+    } else {
+      renderClientList(container);
+    }
+  }
+
+  function renderClientList(container) {
+    const Store = window.OrganizaPT.Store;
+    const Data = window.OrganizaPT.Data;
+    const T = window.OrganizaPT.Tooltips;
+
+    const allClients = Store.getClients();
+    const filtered = allClients.filter((c) => {
+      const q = searchQuery.toLowerCase().trim();
+      const matchText =
+        !q ||
+        c.name.toLowerCase().includes(q) ||
+        String(c.nif || '').includes(q) ||
+        String(c.email || '').toLowerCase().includes(q);
+      const matchType = typeFilter === 'all' || c.type === typeFilter;
+      return matchText && matchType;
+    });
+
+    container.innerHTML = `
+      <div class="space-y-5">
+        <!-- Toolbar -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div class="flex flex-col sm:flex-row gap-2.5 flex-1">
+            <div class="relative flex-1 max-w-md">
+              <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+              <input id="client-search-input" type="text" value="${T.escapeHtml(searchQuery)}" placeholder="Buscar por nome, NIF (9 dígitos) ou e-mail..." class="w-full pl-10 pr-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500" />
+            </div>
+            <select id="client-type-filter" class="px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 text-sm text-slate-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500">
+              <option value="all" ${typeFilter === 'all' ? 'selected' : ''}>Todos os perfis (${allClients.length})</option>
+              <option value="particular" ${typeFilter === 'particular' ? 'selected' : ''}>Particular / Assalariado</option>
+              <option value="independente_isento" ${typeFilter === 'independente_isento' ? 'selected' : ''}>Independente Isento (Art. 53)</option>
+              <option value="independente_iva" ${typeFilter === 'independente_iva' ? 'selected' : ''}>Independente com IVA</option>
+            </select>
+          </div>
+          <button type="button" onclick="OrganizaPT.Views.Clients.openClientModal()" class="px-4 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-semibold text-sm shadow-xs transition-colors flex items-center justify-center gap-1.5 shrink-0">
+            <span>+</span> Cadastrar Cliente
+          </button>
+        </div>
+
+        <!-- Client Cards Grid -->
+        ${
+          filtered.length === 0
+            ? `<div class="bg-white rounded-2xl border border-slate-200 p-10 text-center">
+                <p class="text-slate-600 font-medium">Nenhum cliente encontrado.</p>
+                <button onclick="OrganizaPT.Views.Clients.openClientModal()" class="mt-3 px-4 py-2 rounded-xl bg-teal-600 text-white text-sm font-semibold">Cadastrar primeiro cliente</button>
+              </div>`
+            : `<div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                ${filtered.map((c) => renderClientCard(c)).join('')}
+              </div>`
+        }
+      </div>
+    `;
+
+    document.getElementById('client-search-input')?.addEventListener('input', (e) => {
+      searchQuery = e.target.value;
+      renderClientList(container);
+    });
+    document.getElementById('client-type-filter')?.addEventListener('change', (e) => {
+      typeFilter = e.target.value;
+      renderClientList(container);
+    });
+  }
+
+  function renderClientCard(client) {
+    const Store = window.OrganizaPT.Store;
+    const Data = window.OrganizaPT.Data;
+    const T = window.OrganizaPT.Tooltips;
+
+    const typeMeta = Data.CLIENT_TYPES[client.type] || Data.CLIENT_TYPES.particular;
+    const accessMeta = Data.ACCESS_STATUS[client.accessStatus] || Data.ACCESS_STATUS.senha_pendente;
+    const health = Store.getClientHealth(client);
+    const done = client.checklist.filter((s) => s.completed).length;
+    const total = client.checklist.length;
+    const pct = total ? Math.round((done / total) * 100) : 0;
+    const monthlyFee = Store.getClientMonthlyFee(client);
+    const planSrv = client.planId ? Store.getServiceById(client.planId) : null;
+
+    const art53Warning =
+      client.type === 'independente_isento' && client.annualRevenueEur >= Data.ART53_LIMIT * 0.8;
+
+    return `
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs card-interactive flex flex-col justify-between">
+        <div>
+          <!-- Top Row -->
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <button type="button" onclick="OrganizaPT.Views.Clients.selectClient('${client.id}')" class="text-left font-bold text-slate-900 hover:text-teal-700 text-base truncate block w-full">
+                ${T.escapeHtml(client.name)}
+              </button>
+              <div class="text-xs text-slate-500 mt-0.5 flex items-center gap-1.5 flex-wrap">
+                <span>${T.term('NIF')}: <strong class="text-slate-700 font-mono">${T.escapeHtml(client.nif || '—')}</strong></span>
+              </div>
+            </div>
+            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold shrink-0 ${health.badgeClass}">
+              ${health.label}
+            </span>
+          </div>
+
+          <!-- Profile Badge & Security Badges -->
+          <div class="mt-3 flex flex-wrap gap-1.5">
+            <span class="px-2.5 py-0.5 rounded-lg text-[11px] font-semibold border ${typeMeta.badgeClass}">
+              ${T.escapeHtml(typeMeta.shortLabel)}
+            </span>
+            <span class="px-2 py-0.5 rounded-lg text-[11px] font-semibold ${client.rgpdSigned ? 'semaforo-verde' : 'semaforo-vermelho'}">
+              ${client.rgpdSigned ? '✓ RGPD OK' : '⚠ RGPD Pendente'}
+            </span>
+            <span class="px-2 py-0.5 rounded-lg text-[11px] font-semibold semaforo-${accessMeta.semaforo}">
+              ${T.escapeHtml(accessMeta.label)}
+            </span>
+          </div>
+
+          ${
+            art53Warning
+              ? `<div class="mt-3 px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-900 font-medium">
+                  ⚠️ <strong>Alerta Art. 53:</strong> ${Store.formatEur(client.annualRevenueEur)} / ${Store.formatEur(Data.ART53_LIMIT)} (${Math.round((client.annualRevenueEur / Data.ART53_LIMIT) * 100)}%)
+                </div>`
+              : ''
+          }
+
+          <!-- Plan & Fee -->
+          <div class="mt-3.5 p-3 rounded-xl bg-slate-50 border border-slate-100 text-xs space-y-1">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-slate-500">Plano / Mensalidade:</span>
+              <strong class="text-slate-900">${Store.formatEur(monthlyFee)}/mês</strong>
+            </div>
+            <div class="text-[11px] text-slate-500 truncate">
+              ${client.customMonthlyEur !== null ? 'Valor personalizado' : planSrv ? T.escapeHtml(planSrv.name) : 'Sem plano fixo'}
+              ${client.extraServices?.length ? ` · +${client.extraServices.length} extra(s)` : ''}
+            </div>
+          </div>
+
+          <!-- Checklist Progress -->
+          <div class="mt-3.5">
+            <div class="flex items-center justify-between text-xs mb-1">
+              <span class="text-slate-600 font-medium">Passo a Passo do Mês</span>
+              <span class="font-bold ${pct === 100 ? 'text-emerald-700' : 'text-slate-700'}">${done}/${total} (${pct}%)</span>
+            </div>
+            <div class="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
+              <div class="${pct === 100 ? 'bg-emerald-500' : 'bg-teal-600'} h-2 rounded-full transition-all" style="width: ${pct}%"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Actions Footer -->
+        <div class="mt-4 pt-3.5 border-t border-slate-100 flex items-center gap-2">
+          <button type="button" onclick="OrganizaPT.Views.Clients.selectClient('${client.id}')" class="flex-1 px-3 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold transition-colors text-center">
+            Abrir Passo a Passo
+          </button>
+          <button type="button" onclick="OrganizaPT.Views.Clients.copyWhatsApp('${client.id}')" title="Copiar mensagem de WhatsApp pedindo documentos pendentes" class="px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-semibold transition-colors flex items-center gap-1">
+            <span>💬</span> Docs
+          </button>
+          <button type="button" onclick="OrganizaPT.Views.Clients.openClientModal('${client.id}')" title="Editar cliente" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 transition-colors">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+          </button>
+        </div>
+      </div>
+    `;
+  }
+
+  // ==================== CLIENT DETAIL + MODULE 4 ====================
+  function renderClientDetail(container, client) {
+    const Store = window.OrganizaPT.Store;
+    const Data = window.OrganizaPT.Data;
+    const T = window.OrganizaPT.Tooltips;
+
+    const typeMeta = Data.CLIENT_TYPES[client.type] || Data.CLIENT_TYPES.particular;
+    const accessMeta = Data.ACCESS_STATUS[client.accessStatus] || Data.ACCESS_STATUS.senha_pendente;
+    const health = Store.getClientHealth(client);
+    const done = client.checklist.filter((s) => s.completed).length;
+    const total = client.checklist.length;
+    const pct = total ? Math.round((done / total) * 100) : 0;
+
+    container.innerHTML = `
+      <div class="space-y-5">
+        <!-- Back & Actions -->
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <button type="button" onclick="OrganizaPT.Views.Clients.backToList()" class="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-600 hover:text-teal-700 transition-colors">
+            ← Voltar para Clientes
+          </button>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="OrganizaPT.Views.Clients.copyWhatsApp('${client.id}')" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-xs transition-colors flex items-center gap-1.5">
+              <span>💬</span> Copiar WhatsApp (Pedir Docs)
+            </button>
+            <button type="button" onclick="OrganizaPT.Views.Clients.openClientModal('${client.id}')" class="px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-semibold transition-colors">
+              Editar Cliente
+            </button>
+            <button type="button" onclick="OrganizaPT.Views.Clients.confirmDeleteClient('${client.id}')" class="px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-semibold transition-colors">
+              Excluir
+            </button>
+          </div>
+        </div>
+
+        <!-- Client Header Summary Card -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-xs">
+          <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div>
+              <div class="flex flex-wrap items-center gap-2">
+                <h3 class="text-xl font-extrabold text-slate-900">${T.escapeHtml(client.name)}</h3>
+                <span class="px-2.5 py-0.5 rounded-full text-xs font-bold ${health.badgeClass}">${health.label}</span>
+              </div>
+              <div class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-600">
+                <span>${T.term('NIF')}: <strong class="font-mono text-slate-900">${T.escapeHtml(client.nif)}</strong></span>
+                <span>📱 ${T.escapeHtml(client.phone || 'Sem telefone')}</span>
+                <span>✉️ ${T.escapeHtml(client.email || 'Sem e-mail')}</span>
+              </div>
+              <div class="mt-3 flex flex-wrap gap-2">
+                <span class="px-2.5 py-1 rounded-lg text-xs font-semibold border ${typeMeta.badgeClass}">${T.escapeHtml(typeMeta.label)}</span>
+                <span class="px-2.5 py-1 rounded-lg text-xs font-semibold ${client.rgpdSigned ? 'semaforo-verde' : 'semaforo-vermelho'}">
+                  ${client.rgpdSigned ? '✓ Termo RGPD Assinado' : '⚠ Termo RGPD Pendente'} ${T.icon('RGPD')}
+                </span>
+                <span class="px-2.5 py-1 rounded-lg text-xs font-semibold semaforo-${accessMeta.semaforo}">
+                  Acesso: ${T.escapeHtml(accessMeta.label)} ${T.icon('Subutilizador')}
+                </span>
+              </div>
+            </div>
+
+            <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 min-w-[200px]">
+              <div class="text-[11px] font-semibold uppercase text-slate-500">Progresso do Mês</div>
+              <div class="flex items-baseline justify-between mt-1">
+                <span class="text-2xl font-extrabold text-teal-700">${pct}%</span>
+                <span class="text-xs text-slate-600">${done} de ${total} etapas</span>
+              </div>
+              <div class="w-full bg-slate-200 rounded-full h-2 mt-2 overflow-hidden">
+                <div class="${pct === 100 ? 'bg-emerald-500' : 'bg-teal-600'} h-2 rounded-full transition-all" style="width: ${pct}%"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Sub-Tabs -->
+          <div class="mt-5 pt-4 border-t border-slate-100 flex flex-wrap gap-2">
+            <button type="button" onclick="OrganizaPT.Views.Clients.setTab('checklist')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-colors ${
+              activeTab === 'checklist' ? 'bg-teal-600 text-white shadow-xs' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+            }">
+              ✅ Execução Passo a Passo
+            </button>
+            <button type="button" onclick="OrganizaPT.Views.Clients.setTab('ai')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-colors ${
+              activeTab === 'ai'
+                ? 'bg-indigo-600 text-white shadow-xs'
+                : 'bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100'
+            }">
+              🤖 Consultor IA (Otimização Fiscal)
+            </button>
+            <button type="button" onclick="OrganizaPT.Views.Clients.setTab('profile')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-colors ${
+              activeTab === 'profile' ? 'bg-teal-600 text-white shadow-xs' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+            }">
+              🛡️ Perfil Fiscal &amp; Segurança
+            </button>
+            <button type="button" onclick="OrganizaPT.Views.Clients.setTab('payments')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-colors ${
+              activeTab === 'payments' ? 'bg-teal-600 text-white shadow-xs' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+            }">
+              💶 Pagamentos
+            </button>
+          </div>
+        </div>
+
+        <!-- Tab Body -->
+        <div id="client-tab-body">
+          ${
+            activeTab === 'checklist'
+              ? renderChecklistTab(client)
+              : activeTab === 'ai'
+              ? window.OrganizaPT.Views.AiAdvisor.renderTab(client)
+              : activeTab === 'profile'
+              ? renderProfileTab(client)
+              : renderClientPaymentsTab(client)
+          }
+        </div>
+      </div>
+    `;
+  }
+
+  function renderChecklistTab(client) {
+    const Store = window.OrganizaPT.Store;
+    const Data = window.OrganizaPT.Data;
+    const T = window.OrganizaPT.Tooltips;
+
+    // Art. 53 tracker for Independente Isento
+    let art53Html = '';
+    if (client.type === 'independente_isento') {
+      const rev = Number(client.annualRevenueEur || 0);
+      const pct = Math.min(100, Math.round((rev / Data.ART53_LIMIT) * 100));
+      const isDanger = rev >= Data.ART53_LIMIT * 0.95;
+      const isWarn = rev >= Data.ART53_LIMIT * 0.8 && !isDanger;
+
+      art53Html = `
+        <div class="rounded-2xl border p-4 sm:p-5 ${
+          isDanger
+            ? 'bg-rose-50 border-rose-200'
+            : isWarn
+            ? 'bg-amber-50 border-amber-200'
+            : 'bg-violet-50/60 border-violet-200'
+        }">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <div class="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+                <span>📊</span> Termômetro de Isenção ${T.term('Art. 53')} (${Store.formatEur(Data.ART53_LIMIT)}/ano)
+              </div>
+              <p class="text-xs text-slate-600 mt-0.5">
+                ${
+                  isDanger
+                    ? '🚨 Crítico! Faturamento atingiu ou está quase ultrapassando o teto de isenção de IVA.'
+                    : isWarn
+                    ? '⚠️ Atenção! Passou de 80% do limite. Avise o cliente sobre possível enquadramento em IVA.'
+                    : 'Dentro da faixa segura de isenção do Art. 53.º do CIVA.'
+                }
+              </p>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <label class="text-xs font-medium text-slate-600">Acumulado (€):</label>
+              <input id="quick-art53-input" type="number" step="50" min="0" value="${rev}" class="w-28 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500" />
+              <button type="button" onclick="OrganizaPT.Views.Clients.saveQuickRevenue('${client.id}')" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold">
+                Atualizar
+              </button>
+            </div>
+          </div>
+          <div class="mt-3">
+            <div class="flex justify-between text-xs font-semibold mb-1">
+              <span>${Store.formatEur(rev)} faturados</span>
+              <span>${pct}% do limite</span>
+            </div>
+            <div class="w-full bg-white/80 rounded-full h-2.5 overflow-hidden border border-slate-200">
+              <div class="${isDanger ? 'bg-rose-500' : isWarn ? 'bg-amber-500' : 'bg-violet-600'} h-2.5 rounded-full transition-all" style="width: ${pct}%"></div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    return `
+      <div class="space-y-4">
+        ${art53Html}
+
+        <!-- Checklist Header -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-xs">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+            <div>
+              <h4 class="text-base font-bold text-slate-900">Guia Interativo — Execução Passo a Passo</h4>
+              <p class="text-xs text-slate-500 mt-0.5">Marque cada etapa concluída e clique em <strong>"Ver Mini Tutorial"</strong> para ver exatamente onde clicar no ${T.term('Portal das Finanças')} ou ${T.term('SSD')}.</p>
+            </div>
+            <button type="button" onclick="OrganizaPT.Views.Clients.resetChecklist('${client.id}')" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold self-start sm:self-auto">
+              ↺ Reiniciar Checklist (Novo Mês)
+            </button>
+          </div>
+
+          <div class="space-y-3">
+            ${client.checklist
+              .map((step, idx) => {
+                const isOpen = expandedTutorials.has(step.id);
+                return `
+                  <div class="rounded-xl border transition-colors ${
+                    step.completed ? 'border-emerald-200 bg-emerald-50/30' : 'border-slate-200 bg-white'
+                  }">
+                    <div class="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <label class="flex items-start gap-3 cursor-pointer flex-1">
+                        <input type="checkbox" class="step-checkbox w-5 h-5 mt-0.5 rounded border-slate-300 cursor-pointer" ${step.completed ? 'checked' : ''} onchange="OrganizaPT.Views.Clients.toggleStep('${client.id}', '${step.id}')" />
+                        <div>
+                          <div class="flex flex-wrap items-center gap-2">
+                            <span class="text-xs font-bold text-slate-400">#${idx + 1}</span>
+                            <span class="text-sm font-semibold ${step.completed ? 'line-through text-slate-500' : 'text-slate-900'}">
+                              ${T.escapeHtml(step.title)}
+                            </span>
+                            <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[10px] font-semibold">${T.escapeHtml(step.category)}</span>
+                          </div>
+                          <div class="text-[11px] mt-1 ${step.completed ? 'text-emerald-700 font-medium' : 'text-slate-400'}">
+                            ${step.completed ? `✓ Concluído em ${Store.formatDateBR(step.completedAt)}` : 'Pendente neste ciclo'}
+                          </div>
+                        </div>
+                      </label>
+
+                      <button type="button" onclick="OrganizaPT.Views.Clients.toggleTutorial('${step.id}')" class="px-3.5 py-2 rounded-xl text-xs font-semibold border transition-colors shrink-0 flex items-center gap-1.5 self-start sm:self-center ${
+                        isOpen
+                          ? 'bg-teal-700 text-white border-teal-700'
+                          : 'bg-teal-50 hover:bg-teal-100 text-teal-800 border-teal-200'
+                      }">
+                        <span>📖</span> ${isOpen ? 'Ocultar Tutorial' : 'Ver Mini Tutorial'}
+                      </button>
+                    </div>
+
+                    ${
+                      isOpen && step.tutorial
+                        ? `
+                      <div class="px-4 pb-4 pt-1 border-t border-slate-100 bg-slate-50/80 rounded-b-xl">
+                        <div class="flex flex-wrap items-center justify-between gap-2 py-2.5">
+                          <span class="text-xs font-bold text-teal-800 flex items-center gap-1.5">
+                            🧭 Onde clicar: ${T.escapeHtml(step.tutorial.portalName)}
+                          </span>
+                          ${
+                            step.tutorial.portalUrl
+                              ? `<a href="${step.tutorial.portalUrl}" target="_blank" rel="noopener noreferrer" class="text-xs font-semibold text-teal-700 hover:underline inline-flex items-center gap-1">
+                                  Abrir ${T.escapeHtml(step.tutorial.portalUrl.replace('https://', ''))} ↗
+                                </a>`
+                              : ''
+                          }
+                        </div>
+
+                        <ol class="space-y-2 text-xs text-slate-700 list-decimal list-inside bg-white p-3.5 rounded-xl border border-slate-200">
+                          ${step.tutorial.steps.map((s) => `<li class="leading-relaxed">${T.escapeHtml(s)}</li>`).join('')}
+                        </ol>
+
+                        ${
+                          step.tutorial.tips?.length
+                            ? `<div class="mt-3 p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 space-y-1">
+                                <div class="font-bold text-amber-800">💡 Dicas de Conferência (não esquecer):</div>
+                                <ul class="list-disc list-inside space-y-0.5">
+                                  ${step.tutorial.tips.map((tip) => `<li>${T.escapeHtml(tip)}</li>`).join('')}
+                                </ul>
+                              </div>`
+                            : ''
+                        }
+                      </div>
+                    `
+                        : ''
+                    }
+                  </div>
+                `;
+              })
+              .join('')}
+          </div>
+
+          <!-- Add Custom Step -->
+          <form onsubmit="OrganizaPT.Views.Clients.addCustomStep(event, '${client.id}')" class="mt-5 pt-4 border-t border-slate-100 flex flex-col sm:flex-row gap-2">
+            <input id="custom-step-title" type="text" required placeholder="Adicionar etapa personalizada para este cliente (ex.: Conferir Anexo J do Brasil)..." class="flex-1 px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs sm:text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500" />
+            <button type="submit" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold shrink-0">
+              + Adicionar Etapa
+            </button>
+          </form>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderProfileTab(client) {
+    const Store = window.OrganizaPT.Store;
+    const Data = window.OrganizaPT.Data;
+    const T = window.OrganizaPT.Tooltips;
+
+    const planSrv = client.planId ? Store.getServiceById(client.planId) : null;
+    const monthlyFee = Store.getClientMonthlyFee(client);
+    const eurRate = Store.getEurRate();
+
+    return `
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <!-- Security & RGPD Card -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-xs space-y-4">
+          <h4 class="text-base font-bold text-slate-900">🛡️ Segurança &amp; Conformidade Legal</h4>
+          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600 leading-relaxed">
+            <strong>Proteção de Senhas:</strong> Por boas práticas de ${T.term('RGPD')}, este sistema <strong>não armazena senhas em texto puro</strong>. Prefira sempre orientar o cliente a criar um ${T.term('Subutilizador')} no ${T.term('Portal das Finanças')}.
+          </div>
+
+          <div class="space-y-3 text-sm">
+            <div class="flex items-center justify-between p-3 rounded-xl border border-slate-100 bg-slate-50/50">
+              <span class="text-slate-600">Termo de Confidencialidade / RGPD</span>
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-bold ${client.rgpdSigned ? 'semaforo-verde' : 'semaforo-vermelho'}">
+                ${client.rgpdSigned ? 'Assinado' : 'Pendente'}
+              </span>
+            </div>
+            <div class="flex items-center justify-between p-3 rounded-xl border border-slate-100 bg-slate-50/50">
+              <span class="text-slate-600">Status do Acesso Fiscal</span>
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-bold semaforo-${(Data.ACCESS_STATUS[client.accessStatus] || Data.ACCESS_STATUS.senha_pendente).semaforo}">
+                ${T.escapeHtml((Data.ACCESS_STATUS[client.accessStatus] || Data.ACCESS_STATUS.senha_pendente).label)}
+              </span>
+            </div>
+          </div>
+
+          <div class="pt-2">
+            <div class="text-xs font-semibold text-slate-500 uppercase mb-1.5">Observações do Cliente</div>
+            <p class="text-sm text-slate-700 bg-slate-50 p-3.5 rounded-xl border border-slate-100 whitespace-pre-line">${T.escapeHtml(client.notes || 'Sem observações cadastradas.')}</p>
+          </div>
+        </div>
+
+        <!-- Plan & Services Card -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-xs space-y-4">
+          <h4 class="text-base font-bold text-slate-900">📦 Plano &amp; Serviços Contratados</h4>
+
+          <div class="p-4 rounded-xl bg-teal-50/70 border border-teal-200">
+            <div class="text-xs font-semibold text-teal-800 uppercase">Valor Mensal Acordado</div>
+            <div class="text-2xl font-extrabold text-teal-900 mt-1">${Store.formatEur(monthlyFee)} <span class="text-xs font-normal text-teal-700">(≈ ${Store.formatBrl(monthlyFee * eurRate)})</span></div>
+            <div class="text-xs text-teal-700 mt-1">
+              ${client.customMonthlyEur !== null ? 'Valor personalizado definido para este cliente' : planSrv ? `Baseado no plano: ${T.escapeHtml(planSrv.name)}` : 'Sem plano mensal vinculado'}
+            </div>
+          </div>
+
+          <div>
+            <div class="text-xs font-semibold text-slate-500 uppercase mb-2">Serviços Extras Vinculados</div>
+            ${
+              client.extraServices?.length
+                ? `<ul class="space-y-2">
+                    ${client.extraServices
+                      .map(
+                        (ex) => `
+                      <li class="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200 text-sm">
+                        <span class="font-medium text-slate-800">${T.escapeHtml(ex.name)}</span>
+                        <span class="font-bold text-slate-900">${Store.formatEur(ex.priceEur)}</span>
+                      </li>
+                    `
+                      )
+                      .join('')}
+                  </ul>`
+                : `<p class="text-xs text-slate-500 italic">Nenhum serviço extra vinculado. Clique em "Editar Cliente" para adicionar.</p>`
+            }
+          </div>
+
+          <div class="pt-2 border-t border-slate-100">
+            <button type="button" onclick="OrganizaPT.Views.Clients.copyWhatsApp('${client.id}')" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors">
+              💬 Copiar Mensagem de WhatsApp (Solicitar Documentos do Mês)
+            </button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderClientPaymentsTab(client) {
+    const Store = window.OrganizaPT.Store;
+    const T = window.OrganizaPT.Tooltips;
+    const payments = Store.getPayments()
+      .filter((p) => p.clientId === client.id)
+      .sort((a, b) => b.date.localeCompare(a.date));
+
+    const totalPaidEur = payments.filter((p) => p.status === 'pago').reduce((s, p) => s + Number(p.amountEur), 0);
+    const totalPendingEur = payments.filter((p) => p.status !== 'pago').reduce((s, p) => s + Number(p.amountEur), 0);
+
+    return `
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-xs space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h4 class="text-base font-bold text-slate-900">Histórico Financeiro — ${T.escapeHtml(client.name)}</h4>
+            <p class="text-xs text-slate-500">Pago: <strong class="text-emerald-700">${Store.formatEur(totalPaidEur)}</strong> · Previsto em aberto: <strong class="text-amber-700">${Store.formatEur(totalPendingEur)}</strong></p>
+          </div>
+          <button type="button" onclick="OrganizaPT.Views.Finance.openPaymentModal(null, '${client.id}')" class="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold self-start sm:self-auto">
+            + Registrar Pagamento
+          </button>
+        </div>
+
+        ${
+          payments.length === 0
+            ? `<p class="text-sm text-slate-500 py-6 text-center">Nenhum lançamento financeiro registrado para este cliente ainda.</p>`
+            : `<div class="overflow-x-auto">
+                <table class="w-full text-left text-xs sm:text-sm">
+                  <thead>
+                    <tr class="border-b border-slate-200 text-slate-500 text-xs uppercase">
+                      <th class="py-2.5 pr-3">Data</th>
+                      <th class="py-2.5 pr-3">Serviço</th>
+                      <th class="py-2.5 pr-3 text-right">Valor (€)</th>
+                      <th class="py-2.5 pr-3 text-right">Valor (R$)</th>
+                      <th class="py-2.5 text-center">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-100">
+                    ${payments
+                      .map(
+                        (p) => `
+                      <tr>
+                        <td class="py-3 pr-3 whitespace-nowrap text-slate-600">${Store.formatDateBR(p.date)}</td>
+                        <td class="py-3 pr-3 font-medium text-slate-900">${T.escapeHtml(p.serviceName)}</td>
+                        <td class="py-3 pr-3 text-right font-semibold text-slate-900">${Store.formatEur(p.amountEur)}</td>
+                        <td class="py-3 pr-3 text-right text-slate-600">${Store.formatBrl(p.amountBrl)}</td>
+                        <td class="py-3 text-center">
+                          <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${p.status === 'pago' ? 'semaforo-verde' : 'semaforo-amarelo'}">
+                            ${p.status === 'pago' ? 'Pago' : 'Previsto'}
+                          </span>
+                        </td>
+                      </tr>
+                    `
+                      )
+                      .join('')}
+                  </tbody>
+                </table>
+              </div>`
+        }
+      </div>
+    `;
+  }
+
+  // ==================== ADD / EDIT CLIENT MODAL ====================
+  function openClientModal(clientId = null) {
+    const Store = window.OrganizaPT.Store;
+    const T = window.OrganizaPT.Tooltips;
+    const services = Store.getServices();
+    const monthlyPlans = services.filter((s) => s.category === 'mensal');
+    const extraServicesCatalog = services.filter((s) => s.category === 'pontual');
+
+    const client = clientId ? Store.getClientById(clientId) : null;
+    const isEdit = Boolean(client);
+    const selectedExtraIds = new Set((client?.extraServices || []).map((e) => e.serviceId));
+
+    const modalHtml = `
+      <div class="p-5 sm:p-6 border-b border-slate-200 flex items-center justify-between">
+        <div>
+          <h3 class="text-lg font-bold text-slate-900">${isEdit ? 'Editar Cliente' : 'Cadastrar Novo Cliente'}</h3>
+          <p class="text-xs text-slate-500">Preencha o perfil fiscal em Portugal e o status de segurança RGPD</p>
+        </div>
+        <button type="button" onclick="OrganizaPT.App.closeModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">✕</button>
+      </div>
+
+      <form id="client-form" class="p-5 sm:p-6 overflow-y-auto space-y-4 text-sm">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Nome Completo *</label>
+            <input name="name" type="text" required value="${T.escapeHtml(client?.name || '')}" placeholder="Ex.: João Pedro Almeida" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">${T.term('NIF')} (9 dígitos) *</label>
+            <input name="nif" type="text" required pattern="[0-9]{9}" maxlength="9" value="${T.escapeHtml(client?.nif || '')}" placeholder="284910372" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 font-mono focus:outline-none focus:ring-2 focus:ring-teal-500" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Telefone / WhatsApp</label>
+            <input name="phone" type="text" value="${T.escapeHtml(client?.phone || '')}" placeholder="+351 912 345 678" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">E-mail</label>
+            <input name="email" type="email" value="${T.escapeHtml(client?.email || '')}" placeholder="cliente@email.com" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Tipo de Cliente (Perfil Fiscal) *</label>
+            <select name="type" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-teal-500">
+              <option value="particular" ${client?.type === 'particular' ? 'selected' : ''}>Particular / Assalariado</option>
+              <option value="independente_isento" ${client?.type === 'independente_isento' ? 'selected' : ''}>Independente Isento (Art. 53)</option>
+              <option value="independente_iva" ${client?.type === 'independente_iva' ? 'selected' : ''}>Independente com IVA</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Security Status -->
+        <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+          <div class="text-xs font-bold text-slate-800 uppercase tracking-wide">Status de Segurança (Sem senhas em texto puro)</div>
+          <label class="flex items-center gap-2.5 cursor-pointer text-xs sm:text-sm text-slate-700">
+            <input name="rgpdSigned" type="checkbox" class="w-4 h-4 rounded accent-teal-600" ${client?.rgpdSigned ? 'checked' : ''} />
+            <span>Termo de Confidencialidade / ${T.term('RGPD')} assinado</span>
+          </label>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Status do Acesso (${T.term('Portal das Finanças')})</label>
+            <select name="accessStatus" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-teal-500">
+              <option value="subutilizador" ${client?.accessStatus === 'subutilizador' ? 'selected' : ''}>Subutilizador criado</option>
+              <option value="acesso_ok" ${client?.accessStatus === 'acesso_ok' ? 'selected' : ''}>Acesso ok</option>
+              <option value="senha_pendente" ${!client || client?.accessStatus === 'senha_pendente' ? 'selected' : ''}>Senha principal pendente</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Plan & Pricing -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Plano Mensal Base</label>
+            <select name="planId" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-teal-500">
+              <option value="">Nenhum plano mensal</option>
+              ${monthlyPlans
+                .map(
+                  (s) =>
+                    `<option value="${s.id}" ${client?.planId === s.id ? 'selected' : ''}>${T.escapeHtml(s.name)} (€${s.priceEur}/mês)</option>`
+                )
+                .join('')}
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">OU Valor Mensal Personalizado (€)</label>
+            <input name="customMonthlyEur" type="number" step="0.01" min="0" value="${client?.customMonthlyEur !== null && client?.customMonthlyEur !== undefined ? client.customMonthlyEur : ''}" placeholder="Deixe vazio para usar o plano" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500" />
+          </div>
+        </div>
+
+        <!-- Extra Services -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1.5">Serviços Extras Vinculados (Pontuais)</label>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            ${extraServicesCatalog
+              .map(
+                (s) => `
+              <label class="flex items-center justify-between gap-2 p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer text-xs">
+                <span class="flex items-center gap-2">
+                  <input type="checkbox" name="extraService" value="${s.id}" class="accent-teal-600" ${selectedExtraIds.has(s.id) ? 'checked' : ''} />
+                  <span class="font-medium text-slate-800">${T.escapeHtml(s.name)}</span>
+                </span>
+                <span class="font-bold text-teal-700">€${s.priceEur}</span>
+              </label>
+            `
+              )
+              .join('')}
+          </div>
+        </div>
+
+        <!-- Annual Revenue for Art 53 -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Faturamento Acumulado no Ano (€) — Controle ${T.term('Art. 53')}</label>
+          <input name="annualRevenueEur" type="number" step="0.01" min="0" value="${client?.annualRevenueEur || 0}" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500" />
+        </div>
+
+        <!-- Notes -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Observações Gerais</label>
+          <textarea name="notes" rows="2" placeholder="Ex.: Possui conta no Brasil (Anexo J), preferência de contato..." class="w-full px-3.5 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500">${T.escapeHtml(client?.notes || '')}</textarea>
+        </div>
+
+        <div class="pt-3 border-t border-slate-200 flex justify-end gap-2">
+          <button type="button" onclick="OrganizaPT.App.closeModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm">Cancelar</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-semibold text-sm shadow-xs">
+            ${isEdit ? 'Salvar Alterações' : 'Cadastrar Cliente'}
+          </button>
+        </div>
+      </form>
+    `;
+
+    window.OrganizaPT.App.openModal(modalHtml);
+
+    document.getElementById('client-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const checkedExtras = Array.from(e.target.querySelectorAll('input[name="extraService"]:checked')).map((el) => {
+        const srv = Store.getServiceById(el.value);
+        return { serviceId: srv.id, name: srv.name, priceEur: srv.priceEur };
+      });
+
+      const payload = {
+        name: fd.get('name'),
+        nif: fd.get('nif'),
+        phone: fd.get('phone'),
+        email: fd.get('email'),
+        type: fd.get('type'),
+        rgpdSigned: fd.get('rgpdSigned') === 'on',
+        accessStatus: fd.get('accessStatus'),
+        planId: fd.get('planId'),
+        customMonthlyEur: fd.get('customMonthlyEur'),
+        extraServices: checkedExtras,
+        annualRevenueEur: fd.get('annualRevenueEur'),
+        notes: fd.get('notes')
+      };
+
+      if (isEdit) {
+        Store.updateClient(client.id, payload);
+        window.OrganizaPT.App.toast('Cliente atualizado com sucesso!');
+      } else {
+        const created = Store.addClient(payload);
+        selectedClientId = created.id;
+        window.OrganizaPT.App.toast('Novo cliente cadastrado!');
+      }
+
+      window.OrganizaPT.App.closeModal();
+      window.OrganizaPT.App.refreshCurrentView();
+    });
+  }
+
+  // ==================== WHATSAPP MESSAGE COPY ====================
+  function copyWhatsApp(clientId) {
+    const Store = window.OrganizaPT.Store;
+    const client = Store.getClientById(clientId);
+    if (!client) return;
+
+    const firstName = client.name.split(' ')[0];
+    const monthName = new Date().toLocaleDateString('pt-BR', { month: 'long' });
+    const pendingSteps = client.checklist.filter((s) => !s.completed);
+
+    const docsByType = {
+      particular: [
+        '• Comprovativos de despesas com NIF (Saúde, Educação, Renda/Habitação) caso algo não esteja no e-Fatura',
+        '• Confirmação se houve alguma mudança de morada ou IBAN'
+      ],
+      independente_isento: [
+        '• Confirmação dos Recibos Verdes emitidos neste mês',
+        '• Faturas de despesas da atividade profissional com seu NIF',
+        '• Confirmação de rendimentos para controle do limite do Art. 53 e Segurança Social Direta (SSD)'
+      ],
+      independente_iva: [
+        '• Relação dos Recibos Verdes emitidos com IVA neste mês',
+        '• Faturas de despesas dedutíveis da atividade (com NIF)',
+        '• Comprovativos de pagamento das guias anteriores de IVA / Segurança Social'
+      ]
+    };
+
+    const extraAlerts = [];
+    if (!client.rgpdSigned) extraAlerts.push('• Assinatura do Termo de Confidencialidade / RGPD');
+    if (client.accessStatus === 'senha_pendente') extraAlerts.push('• Liberação do acesso (Subutilizador) no Portal das Finanças');
+
+    const msg = [
+      `Olá, ${firstName}! Tudo bem? 😊`,
+      ``,
+      `Estou iniciando a organização fiscal do mês de *${monthName}* (NIF ${client.nif}). Para mantermos tudo em dia no Portal das Finanças, pode me confirmar/enviar os itens abaixo?`,
+      ``,
+      ...(docsByType[client.type] || docsByType.particular),
+      ...extraAlerts,
+      pendingSteps.length ? `\n📌 Pendências atuais no nosso checklist: ${pendingSteps.length} etapa(s).` : '',
+      ``,
+      `Assim que finalizar, envio o resumo e os comprovativos organizados por aqui. Obrigado(a)!`
+    ]
+      .filter((line) => line !== undefined)
+      .join('\n');
+
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(msg).then(() => {
+        window.OrganizaPT.App.toast('Mensagem de WhatsApp copiada! Cole na conversa do cliente.');
+      });
+    } else {
+      const ta = document.createElement('textarea');
+      ta.value = msg;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      window.OrganizaPT.App.toast('Mensagem de WhatsApp copiada!');
+    }
+  }
+
+  // ==================== ACTIONS ====================
+  function selectClient(id) {
+    selectedClientId = id;
+    activeTab = 'checklist';
+    window.OrganizaPT.App.refreshCurrentView();
+  }
+
+  function backToList() {
+    selectedClientId = null;
+    window.OrganizaPT.App.refreshCurrentView();
+  }
+
+  function setTab(tab) {
+    activeTab = tab;
+    window.OrganizaPT.App.refreshCurrentView();
+  }
+
+  function toggleStep(clientId, stepId) {
+    window.OrganizaPT.Store.toggleChecklistStep(clientId, stepId);
+    window.OrganizaPT.App.refreshCurrentView();
+  }
+
+  function toggleTutorial(stepId) {
+    if (expandedTutorials.has(stepId)) expandedTutorials.delete(stepId);
+    else expandedTutorials.add(stepId);
+    window.OrganizaPT.App.refreshCurrentView();
+  }
+
+  function resetChecklist(clientId) {
+    if (!confirm('Deseja desmarcar todas as etapas deste cliente para iniciar um novo mês?')) return;
+    window.OrganizaPT.Store.resetClientChecklist(clientId);
+    window.OrganizaPT.App.toast('Checklist reiniciado para o novo ciclo!');
+    window.OrganizaPT.App.refreshCurrentView();
+  }
+
+  function addCustomStep(e, clientId) {
+    e.preventDefault();
+    const input = document.getElementById('custom-step-title');
+    if (!input || !input.value.trim()) return;
+    window.OrganizaPT.Store.addCustomChecklistStep(clientId, input.value.trim(), 'Personalizado');
+    window.OrganizaPT.App.toast('Etapa personalizada adicionada!');
+    window.OrganizaPT.App.refreshCurrentView();
+  }
+
+  function saveQuickRevenue(clientId) {
+    const input = document.getElementById('quick-art53-input');
+    if (!input) return;
+    window.OrganizaPT.Store.updateClient(clientId, { annualRevenueEur: parseFloat(input.value) || 0 });
+    window.OrganizaPT.App.toast('Faturamento acumulado atualizado!');
+    window.OrganizaPT.App.refreshCurrentView();
+  }
+
+  function confirmDeleteClient(clientId) {
+    const cli = window.OrganizaPT.Store.getClientById(clientId);
+    if (!cli) return;
+    if (!confirm(`Tem certeza que deseja excluir "${cli.name}" e seus pagamentos vinculados?`)) return;
+    window.OrganizaPT.Store.deleteClient(clientId);
+    selectedClientId = null;
+    window.OrganizaPT.App.toast('Cliente excluído.');
+    window.OrganizaPT.App.refreshCurrentView();
+  }
+
+  return {
+    render,
+    selectClient,
+    backToList,
+    setTab,
+    toggleStep,
+    toggleTutorial,
+    resetChecklist,
+    addCustomStep,
+    saveQuickRevenue,
+    openClientModal,
+    confirmDeleteClient,
+    copyWhatsApp
+  };
+})();
