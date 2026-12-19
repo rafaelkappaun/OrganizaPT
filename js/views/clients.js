@@ -173,9 +173,16 @@ window.OrganizaPT.Views.Clients = (() => {
           <button type="button" onclick="OrganizaPT.Views.Clients.selectClient('${client.id}')" class="flex-1 px-3 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold transition-colors text-center">
             Abrir Passo a Passo
           </button>
-          <button type="button" onclick="OrganizaPT.RGPD.openRgpdModal('${client.id}')" title="Gerar link do Termo de Confidencialidade RGPD ou ver PDF assinado" class="px-2.5 py-2 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 text-xs font-semibold transition-colors flex items-center gap-1">
+          <button type="button" onclick="OrganizaPT.RGPD.openRgpdModal('${client.id}')" title="Gerar link do Contrato + Termo RGPD ou ver PDF assinado" class="px-2.5 py-2 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 text-xs font-semibold transition-colors flex items-center gap-1">
             <span>📄</span> RGPD
           </button>
+          ${
+            client.driveFolderUrl
+              ? `<a href="${T.escapeHtml(client.driveFolderUrl)}" target="_blank" rel="noopener noreferrer" title="Abrir pasta privada de recibos no Google Drive" class="px-2.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-xs font-semibold transition-colors flex items-center gap-1">
+                  <span>📁</span>
+                </a>`
+              : ''
+          }
           <button type="button" onclick="OrganizaPT.Views.Clients.copyWhatsApp('${client.id}')" title="Copiar mensagem de WhatsApp pedindo documentos pendentes" class="px-2.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-semibold transition-colors flex items-center gap-1">
             <span>💬</span> Docs
           </button>
@@ -208,6 +215,15 @@ window.OrganizaPT.Views.Clients = (() => {
             ← Voltar para Clientes
           </button>
           <div class="flex flex-wrap items-center gap-2">
+            ${
+              client.driveFolderUrl
+                ? `<a href="${T.escapeHtml(client.driveFolderUrl)}" target="_blank" rel="noopener noreferrer" class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold shadow-xs transition-colors flex items-center gap-1.5">
+                    <span>📁</span> Abrir Pasta Drive
+                  </a>`
+                : `<button type="button" onclick="OrganizaPT.Views.Clients.setTab('profile')" class="px-3.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-900 text-xs font-semibold transition-colors flex items-center gap-1.5">
+                    <span>📁</span> Vincular Google Drive
+                  </button>`
+            }
             <button type="button" onclick="OrganizaPT.RGPD.openRgpdModal('${client.id}')" class="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold shadow-xs transition-colors flex items-center gap-1.5">
               <span>📄</span> Termo RGPD / Link &amp; PDF
             </button>
@@ -709,6 +725,68 @@ window.OrganizaPT.Views.Clients = (() => {
             </div>
           </div>
         </div>
+
+        <!-- Google Drive Private Folder & Receipt Naming Helper -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-xs space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h4 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                <span>📁</span> Pasta Privada no Google Drive &amp; Padronizador de Recibos
+              </h4>
+              <p class="text-xs text-slate-500 mt-0.5">
+                Fluxo recomendado: o cliente envia os recibos pelo <strong>WhatsApp</strong> e você sobe na pasta privada dele no seu Google Drive (100% organizado e sob seu controle).
+              </p>
+            </div>
+            <button type="button" onclick="OrganizaPT.Views.Clients.copyField('${T.escapeHtml(client.nif)} - ${T.escapeHtml(client.name)}', 'Nome da pasta')" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold shrink-0 self-start sm:self-auto">
+              📋 Copiar Nome da Pasta: ${T.escapeHtml(client.nif)} - ${T.escapeHtml(client.name.split(' ')[0])}
+            </button>
+          </div>
+
+          <form onsubmit="OrganizaPT.Views.Clients.saveDriveUrl(event, '${client.id}')" class="flex flex-col sm:flex-row gap-2">
+            <input name="driveFolderUrl" type="url" value="${T.escapeHtml(client.driveFolderUrl || '')}" placeholder="Cole o link da pasta do cliente no Google Drive (https://drive.google.com/drive/folders/...)" class="flex-1 px-3.5 py-2 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
+            <div class="flex gap-2 shrink-0">
+              <button type="submit" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold">
+                Salvar Link
+              </button>
+              ${
+                client.driveFolderUrl
+                  ? `<a href="${T.escapeHtml(client.driveFolderUrl)}" target="_blank" rel="noopener noreferrer" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold inline-flex items-center gap-1">
+                      Abrir Drive ↗
+                    </a>`
+                  : ''
+              }
+            </div>
+          </form>
+
+          <!-- Quick Receipt File Name Standardizer -->
+          <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
+            <div class="text-xs font-bold text-slate-800">🏷️ Padronizador Rápido de Nome de Arquivo (WhatsApp → Drive)</div>
+            <div class="grid grid-cols-1 sm:grid-cols-4 gap-2 text-xs">
+              <input id="rn-date" type="date" value="${new Date().toISOString().slice(0, 10)}" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white" />
+              <select id="rn-cat" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white">
+                <option value="Atividade">Atividade Profissional</option>
+                <option value="Saude">Saúde / Receita</option>
+                <option value="Educacao">Educação</option>
+                <option value="Habitacao">Habitação / Renda</option>
+                <option value="BeneficioIVA">Restauração / Oficina / Ginásio</option>
+                <option value="ReciboVerde">Recibo Verde Emitido</option>
+                <option value="SSD">Segurança Social (SSD)</option>
+                <option value="IVA">Declaração / Guia IVA</option>
+                <option value="IRS">IRS Modelo 3</option>
+              </select>
+              <input id="rn-desc" type="text" placeholder="Fornecedor/Origem (ex.: Farmacia)" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white" />
+              <div class="flex gap-1.5">
+                <input id="rn-val" type="number" step="0.01" min="0" placeholder="Valor €" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white" />
+                <button type="button" onclick="OrganizaPT.Views.Clients.copyStandardFileName()" class="px-3 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white font-semibold shrink-0">
+                  📋 Copiar
+                </button>
+              </div>
+            </div>
+            <div class="text-[11px] text-slate-500">
+              Padrão gerado: <code class="bg-white px-1.5 py-0.5 rounded border border-slate-200">AAAA-MM-DD_Categoria_Fornecedor_ValorEUR</code> (ordena automaticamente no Google Drive).
+            </div>
+          </div>
+        </div>
       </div>
     `;
   }
@@ -896,9 +974,15 @@ window.OrganizaPT.Views.Clients = (() => {
         </div>
 
         <!-- Annual Revenue for Art 53 -->
-        <div>
-          <label class="block text-xs font-semibold text-slate-700 mb-1">Faturamento Acumulado no Ano (€) — Controle ${T.term('Art. 53')}</label>
-          <input name="annualRevenueEur" type="number" step="0.01" min="0" value="${client?.annualRevenueEur || 0}" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500" />
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Faturamento Acumulado no Ano (€) — Controle ${T.term('Art. 53')}</label>
+            <input name="annualRevenueEur" type="number" step="0.01" min="0" value="${client?.annualRevenueEur || 0}" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">📁 Link da Pasta Google Drive (Privada)</label>
+            <input name="driveFolderUrl" type="url" value="${T.escapeHtml(client?.driveFolderUrl || '')}" placeholder="https://drive.google.com/drive/folders/..." class="w-full px-3.5 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-amber-500" />
+          </div>
         </div>
 
         <!-- Notes -->
@@ -938,6 +1022,7 @@ window.OrganizaPT.Views.Clients = (() => {
         customMonthlyEur: fd.get('customMonthlyEur'),
         extraServices: checkedExtras,
         annualRevenueEur: fd.get('annualRevenueEur'),
+        driveFolderUrl: fd.get('driveFolderUrl'),
         notes: fd.get('notes')
       };
 
@@ -1255,6 +1340,30 @@ window.OrganizaPT.Views.Clients = (() => {
     if (el) copyField(el.value, label);
   }
 
+  function saveDriveUrl(e, clientId) {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const url = String(fd.get('driveFolderUrl') || '').trim();
+    window.OrganizaPT.Store.updateClient(clientId, { driveFolderUrl: url });
+    window.OrganizaPT.App.toast(url ? 'Link da pasta do Google Drive salvo!' : 'Link do Google Drive removido.');
+    window.OrganizaPT.App.refreshCurrentView();
+  }
+
+  function copyStandardFileName() {
+    const date = document.getElementById('rn-date')?.value || new Date().toISOString().slice(0, 10);
+    const cat = document.getElementById('rn-cat')?.value || 'Recibo';
+    const rawDesc = (document.getElementById('rn-desc')?.value || 'Documento')
+      .trim()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-zA-Z0-9]+/g, '_')
+      .replace(/^_|_$/g, '');
+    const rawVal = document.getElementById('rn-val')?.value;
+    const valPart = rawVal ? `_${String(rawVal).replace('.', ',')}EUR` : '';
+    const fileName = `${date}_${cat}_${rawDesc || 'Documento'}${valPart}`;
+    copyField(fileName, `Nome "${fileName}"`);
+  }
+
   return {
     render,
     selectClient,
@@ -1274,6 +1383,8 @@ window.OrganizaPT.Views.Clients = (() => {
     lockVault,
     clearVault,
     copyField,
-    copyInput
+    copyInput,
+    saveDriveUrl,
+    copyStandardFileName
   };
 })();

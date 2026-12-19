@@ -170,6 +170,7 @@ window.OrganizaPT.Store = (() => {
       fiscalProfile: window.OrganizaPT.Data.createDefaultFiscalProfile({
         grossAnnualIncomeEur: Number(parseFloat(clientData.annualRevenueEur || 0).toFixed(2))
       }),
+      driveFolderUrl: (clientData.driveFolderUrl || '').trim(),
       notes: (clientData.notes || '').trim(),
       checklist: buildChecklist(clientData.type || 'particular', []),
       createdAt: new Date().toISOString().slice(0, 10)
